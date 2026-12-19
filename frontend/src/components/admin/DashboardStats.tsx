@@ -3,12 +3,18 @@ import { Link } from 'react-router-dom';
 import { apiErrorMessage } from '../../services/api';
 import { getDashboardStats, type DashboardStats as Stats } from '../../services/admin';
 
-function Card({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
-  return (<div className="bg-white rounded-xl shadow-sm p-5">
+function Card({ label, value, hint, to }: { label: string; value: number | string; hint?: string; to?: string }) {
+  const body = (<>
     <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
     <p className="text-3xl font-bold mt-1">{value}</p>
     {hint && <p className="text-xs text-slate-500 mt-1">{hint}</p>}
-  </div>);
+  </>);
+  if (!to) return <div className="bg-white rounded-xl shadow-sm p-5">{body}</div>;
+  return (<Link
+    to={to}
+    aria-label={`Open ${label}`}
+    className="block bg-white rounded-xl shadow-sm p-5 cursor-pointer transition hover:shadow-md hover:ring-2 hover:ring-brand/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+  >{body}</Link>);
 }
 
 /**
@@ -38,23 +44,34 @@ export default function DashboardStats({ variant }: { variant: 'admin' | 'princi
   </div>);
 
   const t = stats.totals;
+  // Stat cards link straight to their panel (admin only — the principal
+  // role has no students/teachers/etc. pages, so its cards stay static).
+  const link = (path: string) => (variant === 'admin' ? path : undefined);
   return (<div className="space-y-4">
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Card label="Students" value={t.students} hint={`${t.activeStudents} active · ${t.activeEnrollments} active enrollments`} />
-      <Card label="Teachers" value={t.teachers} hint="Teacher profiles" />
-      <Card label="Staff" value={t.staff} hint="HR staff profiles" />
-      <Card label="Parents" value={t.parents} hint="Parent profiles" />
-      <Card label="Classes" value={t.classes} hint={`${t.sections} sections · ${t.subjects} subjects`} />
-      <Card label="User accounts" value={t.users} hint={Object.entries(stats.usersByRole).map(([r, n]) => `${r}: ${n}`).join(' · ')} />
-      <Card label="Pending admissions" value={stats.admissions.pending} hint={`${stats.admissions.submitted} submitted · ${stats.admissions.underReview} under review`} />
-      <Card label="Approved — awaiting enrollment" value={stats.admissions.approvedAwaitingEnrollment} hint={variant === 'admin' ? 'Convert them from the Admissions page' : 'Admin converts approved applications'} />
+      <Card label="Students" value={t.students} hint={`${t.activeStudents} active · ${t.activeEnrollments} active enrollments`} to={link('/admin/students')} />
+      <Card label="Teachers" value={t.teachers} hint="Teacher profiles" to={link('/admin/teachers')} />
+      <Card label="Staff" value={t.staff} hint="HR staff profiles" to={link('/admin/staff')} />
+      <Card label="Parents" value={t.parents} hint="Parent profiles" to={link('/admin/parents')} />
+      <Card label="Classes" value={t.classes} hint={`${t.sections} sections · ${t.subjects} subjects`} to={link('/admin/academics')} />
+      <Card label="User accounts" value={t.users} hint={Object.entries(stats.usersByRole).map(([r, n]) => `${r}: ${n}`).join(' · ')} to={link('/admin/users')} />
+      <Card label="Pending admissions" value={stats.admissions.pending} hint={`${stats.admissions.submitted} submitted · ${stats.admissions.underReview} under review`} to={link('/admin/admissions')} />
+      <Card label="Approved — awaiting enrollment" value={stats.admissions.approvedAwaitingEnrollment} hint={variant === 'admin' ? 'Convert them from the Admissions page' : 'Admin converts approved applications'} to={link('/admin/admissions')} />
     </div>
     <div className="grid gap-4 md:grid-cols-2">
-      <div className="bg-white rounded-xl shadow-sm p-5">
-        <p className="text-xs uppercase tracking-wide text-slate-500">Current academic session</p>
-        <p className="font-semibold mt-1">{stats.currentSession ? stats.currentSession.name : 'No session is marked current'}</p>
-        <p className="text-xs text-slate-500 mt-1">Figures generated {new Date(stats.generatedAt).toLocaleString()} directly from the database.</p>
-      </div>
+      {variant === 'admin' ? (
+        <Link to="/admin/academics" aria-label="Open Academics" className="block bg-white rounded-xl shadow-sm p-5 cursor-pointer transition hover:shadow-md hover:ring-2 hover:ring-brand/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Current academic session</p>
+          <p className="font-semibold mt-1">{stats.currentSession ? stats.currentSession.name : 'No session is marked current'}</p>
+          <p className="text-xs text-slate-500 mt-1">Figures generated {new Date(stats.generatedAt).toLocaleString()} directly from the database.</p>
+        </Link>
+      ) : (
+        <div className="bg-white rounded-xl shadow-sm p-5">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Current academic session</p>
+          <p className="font-semibold mt-1">{stats.currentSession ? stats.currentSession.name : 'No session is marked current'}</p>
+          <p className="text-xs text-slate-500 mt-1">Figures generated {new Date(stats.generatedAt).toLocaleString()} directly from the database.</p>
+        </div>
+      )}
       <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-sm text-slate-600 space-y-1">
         <p><strong>Attendance:</strong> {stats.attendanceNote}</p>
         <p><strong>Fees:</strong> {stats.feesNote}</p>
