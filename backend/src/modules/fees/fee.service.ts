@@ -394,6 +394,91 @@ export async function bulkGenerateInvoices(actor: Actor, input: { feeStructureId
   return { created, skipped, errors, totalEnrolled: enrollments.length, feeStructureId: input.feeStructureId, periodLabel: input.periodLabel ?? structure.periodLabel ?? null };
 }
 
+/* ---------------- Auto-invoice on enrollment (§16 step 11) ---------------- */
+
+export interface AutoInvoiceResult {
+  status: "created" | "existing" | "no-structure" | "failed";
+  feeStructure: { id: string; name: string } | null;
+  invoice: { id: string; invoiceNumber: string; totalDue: number; periodLabel: string | null; dueDate: string } | null;
+  note: string;
+}
+
+/** Days after enrollment the auto-generated first invoice falls due. */
+export const AUTO_INVOICE_DUE_DAYS = 14;
+
+/**
+ * §16 step 11: when a student is enrolled (admission conversion or direct
+ * enrollment), apply the active fee structure for their session+class
+ * (a section-specific structure wins over a class-wide one; newest wins
+ * within the same specificity) and generate the first invoice through the
+ * SAME generateInvoice() path as manual generation — scholarship
+ * auto-apply, the student+structure+period unique guard, audit log and
+ * parent/student notification all apply unchanged.
+ *
+ * Period: the structure's own periodLabel when set, otherwise the current
+ * calendar month (YYYY-MM) so the unique guard has a real period to hold.
+ * Due date: AUTO_INVOICE_DUE_DAYS after enrollment.
+ *
+ * Failure contract (deliberate): enrollment itself is NEVER rolled back by
+ * invoicing. No matching structure → status "no-structure" with an honest
+ * note. An invoice already present for the period → "existing" (idempotent
+ * re-enroll/duplicate safety). Any other failure → "failed" with the reason
+ * in the note, surfaced to the caller instead of swallowed, so the office
+ * can generate manually from the Invoices page.
+ */
+export async function autoInvoiceOnEnrollment(
+  actor: Actor,
+  input: { studentId: string; enrollmentId: string; sessionId: string; classId: string; sectionId: string },
+): Promise<AutoInvoiceResult> {
+  try {
+    const candidates = await FeeStructure.find({
+      session: input.sessionId, schoolClass: input.classId, isActive: true,
+      $or: [{ section: input.sectionId }, { section: { $exists: false } }, { section: null }],
+    }).sort({ createdAt: -1 }).lean();
+    const structure = candidates.find((c) => c.section && String(c.section) === input.sectionId) ?? candidates[0];
+    if (!structure) {
+      return {
+        status: "no-structure", feeStructure: null, invoice: null,
+        note: "No active fee structure exists for this class and session yet, so no invoice was generated. Create one under Fee Structures, then generate the invoice from the Invoices page.",
+      };
+    }
+    const feeStructure = { id: String(structure._id), name: structure.name };
+    const now = new Date();
+    const periodLabel = structure.periodLabel ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const dueDate = new Date(now.getTime() + AUTO_INVOICE_DUE_DAYS * 24 * 60 * 60 * 1000);
+    try {
+      const inv = await generateInvoice(actor, {
+        studentId: input.studentId, feeStructureId: feeStructure.id,
+        enrollmentId: input.enrollmentId, dueDate, periodLabel,
+      }) as unknown as { _id: unknown; invoiceNumber: string; totalDue: number; periodLabel?: string; dueDate: Date | string };
+      return {
+        status: "created", feeStructure,
+        invoice: { id: String(inv._id), invoiceNumber: inv.invoiceNumber, totalDue: inv.totalDue, periodLabel: inv.periodLabel ?? periodLabel, dueDate: new Date(inv.dueDate).toISOString() },
+        note: `First fee invoice ${inv.invoiceNumber} generated automatically from fee structure "${structure.name}" (${periodLabel}), due ${new Date(inv.dueDate).toISOString().slice(0, 10)}.`,
+      };
+    } catch (err) {
+      if (err instanceof AppError && err.code === "INVOICE_ALREADY_EXISTS") {
+        const existing = await Invoice.findOne({ student: input.studentId, feeStructure: structure._id, periodLabel, status: { $ne: "cancelled" } })
+          .select("_id invoiceNumber totalDue periodLabel dueDate").lean();
+        return {
+          status: "existing", feeStructure,
+          invoice: existing ? { id: String(existing._id), invoiceNumber: existing.invoiceNumber, totalDue: existing.totalDue, periodLabel: existing.periodLabel ?? periodLabel, dueDate: new Date(existing.dueDate).toISOString() } : null,
+          note: existing
+            ? `Invoice ${existing.invoiceNumber} already exists for this student and period (${periodLabel}); no duplicate was created.`
+            : `An invoice already exists for this student and period (${periodLabel}); no duplicate was created.`,
+        };
+      }
+      throw err;
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    return {
+      status: "failed", feeStructure: null, invoice: null,
+      note: `Enrollment succeeded, but the first fee invoice could not be generated automatically (${message}). Generate it manually from the Invoices page.`,
+    };
+  }
+}
+
 /* ---------------- Invoice reads / lifecycle ---------------- */
 
 export async function listInvoices(actor: Actor, query: Record<string, unknown>) {

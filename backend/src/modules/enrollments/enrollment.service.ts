@@ -4,6 +4,8 @@ import { pageOptions } from "../website/website.service";
 import { Student } from "../students/student.model";
 import { AcademicSession, SchoolClass, Section } from "../academics/academic.models";
 import { Enrollment, type IEnrollment } from "./enrollment.model";
+import { autoInvoiceOnEnrollment, type AutoInvoiceResult } from "../fees/fee.service";
+import type { Actor } from "../academic-scope";
 
 /**
  * Enrollment service (§17). Invariants enforced here AND in the schema:
@@ -39,7 +41,7 @@ async function activeEnrollment(studentId: string, sessionId: string) {
   return Enrollment.findOne({ student: studentId, session: sessionId, status: "active" });
 }
 
-export async function enrollStudent(input: { studentId: string; sessionId: string; classId: string; sectionId: string; enrollmentDate?: Date; notes?: string }): Promise<IEnrollment> {
+export async function enrollStudent(actor: Actor, input: { studentId: string; sessionId: string; classId: string; sectionId: string; enrollmentDate?: Date; notes?: string }): Promise<{ enrollment: IEnrollment; feeInvoice: AutoInvoiceResult }> {
   const student = await Student.findById(input.studentId).select("_id status").lean();
   if (!student) throw new AppError(404, "STUDENT_NOT_FOUND", "Student not found");
   if (student.status === "withdrawn" || student.status === "graduated") {
@@ -54,7 +56,15 @@ export async function enrollStudent(input: { studentId: string; sessionId: strin
       student: input.studentId, session: input.sessionId, schoolClass: input.classId, section: input.sectionId,
       enrollmentDate: input.enrollmentDate ?? new Date(), status: "active", statusNote: input.notes,
     });
-    return (await Enrollment.findById(doc._id).populate(POPULATE).lean()) as unknown as IEnrollment;
+    const enrollment = (await Enrollment.findById(doc._id).populate(POPULATE).lean()) as unknown as IEnrollment;
+    // §16 step 11, same as admission conversion: apply the active fee
+    // structure and generate the first invoice. Never rolls the enrollment
+    // back; the outcome is returned honestly (see autoInvoiceOnEnrollment).
+    const feeInvoice = await autoInvoiceOnEnrollment(actor, {
+      studentId: input.studentId, enrollmentId: String(doc._id),
+      sessionId: input.sessionId, classId: input.classId, sectionId: input.sectionId,
+    });
+    return { enrollment, feeInvoice };
   } catch (err) {
     const e = err as { code?: number };
     if (e.code === 11000) throw new AppError(409, "ALREADY_ENROLLED", "This student already has an active enrollment in this session");

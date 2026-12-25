@@ -84,7 +84,13 @@ export const deleteTeacherAssignment = async (id: string) => { await api.delete(
 
 /* ---------- Enrollments ---------- */
 export const listEnrollments = (p: Parameters<typeof qs>[0]) => list<Row>('/enrollments', 'enrollments', qs(p));
-export const createEnrollment = async (body: Row) => (await api.post('/enrollments', body)).data.data.enrollment as Row;
+export interface FeeInvoiceOutcome {
+  status: 'created' | 'existing' | 'no-structure' | 'failed';
+  feeStructure: { id: string; name: string } | null;
+  invoice: { id: string; invoiceNumber: string; totalDue: number; periodLabel: string | null; dueDate: string } | null;
+  note: string;
+}
+export const createEnrollment = async (body: Row) => (await api.post('/enrollments', body)).data.data as { enrollment: Row; feeInvoice: FeeInvoiceOutcome };
 export const transferEnrollment = async (id: string, body: Row) => (await api.post(`/enrollments/${id}/transfer`, body)).data.data.enrollment as Row;
 export const withdrawEnrollment = async (id: string, body: Row = {} as Row) => (await api.post(`/enrollments/${id}/withdraw`, body)).data.data.enrollment as Row;
 export const promoteEnrollment = async (id: string, body: Row) => (await api.post(`/enrollments/${id}/promote`, body)).data.data.enrollment as Row;
@@ -94,6 +100,9 @@ export interface EnrollResult {
   student: { id: string; admissionNumber: string; firstName: string; lastName: string };
   parent: { userId: string; profileId: string; created: boolean; devTemporaryPassword?: string };
   enrollment: { id: string; sessionId: string; classId: string; sectionId: string };
+  feeStructure: FeeInvoiceOutcome['feeStructure'];
+  feeInvoiceStatus: FeeInvoiceOutcome['status'];
+  invoice: FeeInvoiceOutcome['invoice'];
   feeStructureNote: string;
   notificationNote: string;
 }

@@ -49,6 +49,9 @@ function EnrollPanel({ application, onDone }: { application: AdmissionApplicatio
     <p>Student: {result.student.firstName} {result.student.lastName} · Admission number: <strong>{result.student.admissionNumber}</strong></p>
     <p>Parent account: {result.parent.created ? 'created for the guardian email' : 'existing parent account linked'} with a verified parent–student link.</p>
     {result.parent.devTemporaryPassword && <p>Temporary parent password (development only — share securely and ask the parent to change it): <code className="bg-white px-1 rounded">{result.parent.devTemporaryPassword}</code></p>}
+    {result.invoice
+      ? <p>First fee invoice: <strong>{result.invoice.invoiceNumber}</strong>{result.feeStructure ? ` (${result.feeStructure.name})` : ''} — due {result.invoice.dueDate.slice(0, 10)}.</p>
+      : <p className="text-amber-700">No fee invoice yet — see the note below.</p>}
     <p className="text-slate-600">{result.feeStructureNote}</p>
     <p className="text-slate-600">{result.notificationNote}</p>
   </div>);
@@ -96,7 +99,7 @@ export default function AdmissionsPage() {
     <div className="space-y-4">
       <div className="bg-white rounded-xl shadow-sm p-5">
         <h2 className="text-lg font-semibold">Admission Applications (§16)</h2>
-        <p className="text-sm text-slate-600 mt-1">Submitted → Under Review → Approved / Rejected → <strong>Enrolled</strong>. Only Approved applications can be enrolled, and only by Admin. Fee-structure application is Phase 7; parent notification is Phase 9 — the enroll result states this honestly.</p>
+        <p className="text-sm text-slate-600 mt-1">Submitted → Under Review → Approved / Rejected → <strong>Enrolled</strong>. Only Approved applications can be enrolled, and only by Admin. Enrolling also applies the active fee structure for the class/session and generates the first fee invoice automatically when one exists — the enroll result shows the invoice number, or an honest note when no fee structure exists yet.</p>
         <div className="flex flex-wrap gap-2 mt-4">
           <input className="border rounded px-3 py-2 text-sm flex-1 min-w-48" placeholder="Search student, guardian, email, class…" value={search} onChange={(e) => setSearch(e.target.value)} />
           <select className="border rounded px-2 py-2 text-sm" value={status} onChange={(e) => setStatus(e.target.value)}>

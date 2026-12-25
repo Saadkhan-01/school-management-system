@@ -37,7 +37,8 @@ export default function ResourceManager<T extends Row>(props: {
   columns: ColumnDef<T>[];
   fields: FieldDef[];
   toForm?: (row: T) => FormValues;
-  onCreate?: (values: Record<string, unknown>) => Promise<void>;
+  /** May return a success message shown in the banner instead of the default. */
+  onCreate?: (values: Record<string, unknown>) => Promise<void | string>;
   onUpdate?: (id: string, values: Record<string, unknown>) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
   rowActions?: (row: T, helpers: ManagerHelpers) => ReactNode;
@@ -100,9 +101,10 @@ export default function ResourceManager<T extends Row>(props: {
         if (f.type === 'number' && typeof values[f.name] === 'string') values[f.name] = values[f.name] === '' ? undefined : Number(values[f.name]);
         if (values[f.name] === '') values[f.name] = undefined;
       }
+      let successMessage: string | void = undefined;
       if (editing && props.onUpdate) await props.onUpdate(String(editing._id), values);
-      else if (props.onCreate) await props.onCreate(values);
-      setBanner({ kind: 'ok', text: `${props.title} ${editing ? 'updated' : 'created'} successfully.` });
+      else if (props.onCreate) successMessage = await props.onCreate(values);
+      setBanner({ kind: 'ok', text: successMessage || `${props.title} ${editing ? 'updated' : 'created'} successfully.` });
       setShowForm(false); setEditing(null);
       await load();
     } catch (e) { setBanner({ kind: 'err', text: `Save failed: ${apiErrorMessage(e)}` }); } finally { setSaving(false); }

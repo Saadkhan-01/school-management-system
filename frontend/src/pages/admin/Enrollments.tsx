@@ -120,7 +120,7 @@ export default function EnrollmentsPage() {
         { name: 'enrollmentDate', label: 'Enrollment date', type: 'date' },
         { name: 'notes', label: 'Notes' },
       ]}
-      onCreate={async (v) => { await createEnrollment(v as never); }}
+      onCreate={async (v) => { const out = await createEnrollment(v as never); return `Enrollment created. ${out.feeInvoice.note}`; }}
       detailLabel="Manage"
       detailPanel={(row, helpers) => <EnrollmentDetail row={row} helpers={helpers} />}
     />

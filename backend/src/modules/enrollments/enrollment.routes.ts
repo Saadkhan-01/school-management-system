@@ -11,9 +11,9 @@ const r = Router();
 const wrap = (fn: (req: Request, res: Response) => Promise<void>) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
 
 r.post("/", authenticate, authorize("admin"), validate(enrollSchema), requireDb, wrap(async (req, res) => {
-  const enrollment = await svc.enrollStudent(req.body);
-  await logActivity({ actor: { id: req.user!.id, role: req.user!.role }, action: "enrollment.create", entityKind: "enrollment", entityId: String(enrollment._id), summary: "Created a student enrollment", metadata: { studentId: req.body.studentId, sessionId: req.body.sessionId, classId: req.body.classId, sectionId: req.body.sectionId }, ip: req.ip });
-  res.status(201).json({ success: true, data: { enrollment } });
+  const { enrollment, feeInvoice } = await svc.enrollStudent({ id: req.user!.id, role: req.user!.role }, req.body);
+  await logActivity({ actor: { id: req.user!.id, role: req.user!.role }, action: "enrollment.create", entityKind: "enrollment", entityId: String(enrollment._id), summary: "Created a student enrollment", metadata: { studentId: req.body.studentId, sessionId: req.body.sessionId, classId: req.body.classId, sectionId: req.body.sectionId, feeInvoiceStatus: feeInvoice.status, invoiceNumber: feeInvoice.invoice?.invoiceNumber }, ip: req.ip });
+  res.status(201).json({ success: true, data: { enrollment, feeInvoice } });
 }));
 r.get("/", authenticate, authorize("admin", "principal"), requireDb, wrap(async (req, res) => {
   const out = await svc.listEnrollments(req.query as Record<string, unknown>);

@@ -12,6 +12,7 @@ import { validatePlacement } from "../enrollments/enrollment.service";
 import { AdmissionApplication, type AdmissionStatus, type IAdmissionApplication } from "./admission.model";
 import { escapeRegex, pageOptions } from "../website/website.service";
 import { notify } from "../notifications/notification.service";
+import { autoInvoiceOnEnrollment, type AutoInvoiceResult } from "../fees/fee.service";
 import { logActivity } from "../audit/audit.service";
 
 /** Phase 9: notify the guardian's parent account (if one exists yet) about an admission status change. Never throws. */
@@ -127,8 +128,10 @@ export async function updateApplicationStatus(
  * admission number ADM-<year>-<seq> (collision-safe retry on the unique
  * index); (8) create or link the parent account + profile with a VERIFIED
  * ParentStudent link; (9) assign class/section; (10) assign session;
- * (11) apply fee structure — Phase 7, recorded as a TODO in the tracker,
- * NOT faked here; (12) notify the parent — since Phase 9 this is REAL: the
+ * (11) apply fee structure + auto-generate the first invoice via
+ * autoInvoiceOnEnrollment() after commit (never rolls enrollment back;
+ * outcome reported in the response); (12) notify the parent — since
+ * Phase 9 this is REAL: the
  * afterEnroll() hook in this function creates the parent's notification via
  * the central notification service once the conversion commits.
  *
@@ -144,7 +147,9 @@ export interface EnrollResult {
   student: { id: string; admissionNumber: string; firstName: string; lastName: string };
   parent: { userId: string; profileId: string; created: boolean; devTemporaryPassword?: string };
   enrollment: { id: string; sessionId: string; classId: string; sectionId: string };
-  feeStructure: null;
+  feeStructure: AutoInvoiceResult["feeStructure"];
+  feeInvoiceStatus: AutoInvoiceResult["status"];
+  invoice: AutoInvoiceResult["invoice"];
   feeStructureNote: string;
   notification: null;
   notificationNote: string;
@@ -254,8 +259,12 @@ export async function enrollApplication(
       student: { id: String(student._id), admissionNumber: student.admissionNumber, firstName: student.firstName, lastName: student.lastName },
       parent: { userId: String(parentUser._id), profileId: String(parentProfile._id), created: parentCreated, ...(devTemporaryPassword ? { devTemporaryPassword } : {}) },
       enrollment: { id: String(enrollment._id), sessionId: input.sessionId, classId: input.classId, sectionId: input.sectionId },
+      // Filled by afterEnroll() once the conversion commits (§16 step 11);
+      // invoicing never rolls the enrollment back — see autoInvoiceOnEnrollment.
       feeStructure: null,
-      feeStructureNote: "Fee-structure application is Phase 7 — no fee structure has been applied yet and none is claimed here.",
+      feeInvoiceStatus: "no-structure",
+      invoice: null,
+      feeStructureNote: "Fee invoice step runs after the enrollment commits.",
       notification: null,
       notificationNote: "The parent notification is created by the Phase 9 notification service in enrollApplication() after the conversion commits (see the hook there); this response object itself carries no notification record.",
     };
@@ -263,6 +272,18 @@ export async function enrollApplication(
 
   /** Phase 9 hooks (§24/§33): after a successful conversion, notify the parent account + audit-log. Never throws. */
   const afterEnroll = async (result: EnrollResult) => {
+    // (11) Apply fee structure + generate the first invoice. Runs AFTER the
+    // conversion commits (parent link exists, so the invoice notification
+    // reaches the guardian) and never rolls enrollment back; the outcome —
+    // created / existing / no-structure / failed — is reported honestly.
+    const auto = await autoInvoiceOnEnrollment(actor, {
+      studentId: result.student.id, enrollmentId: result.enrollment.id,
+      sessionId: input.sessionId, classId: input.classId, sectionId: input.sectionId,
+    });
+    result.feeStructure = auto.feeStructure;
+    result.feeInvoiceStatus = auto.status;
+    result.invoice = auto.invoice;
+    result.feeStructureNote = auto.note;
     await notify({
       userIds: [result.parent.userId], type: "admission-enrolled", title: "Admission enrolled",
       body: `${result.student.firstName} ${result.student.lastName} has been enrolled. Admission number: ${result.student.admissionNumber}.`,
