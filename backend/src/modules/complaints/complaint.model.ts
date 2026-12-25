@@ -2,12 +2,9 @@
 import mongoose, { Schema, type Document } from "mongoose";
 /**
  * Complaints + Discipline (§25) — Phase 8.
- * DISCIPLINE VISIBILITY DECISION (docs/permissions.md, followed exactly):
- * the matrix row "Discipline" is Admin ●, Principal ● and ○ for EVERY other
- * role — including Parent ○ and Student ○. Therefore NO parent/student/
- * teacher read of discipline records is implemented (403 at route level),
- * even as a summary. If the school later wants parent visibility, the matrix
- * must be changed first; the code follows the matrix, not the reverse.
+ * DISCIPLINE VISIBILITY (matrix amended 2026-12-26): Admin/Principal full;
+ * Parent READ-ONLY own verified child, Student READ-ONLY own — summary
+ * fields only, recordedBy never exposed to them (service-enforced).
  * Attachments are metadata only (file storage §34 not configured).
  */
 export const COMPLAINT_STATUSES = ["open","in-progress","resolved","closed"] as const;

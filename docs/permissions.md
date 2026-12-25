@@ -20,10 +20,12 @@ Legend: ● full · ◐ scoped (own/assigned/linked only) · ○ none. Backend e
 | Transport/inventory | ● | ◐ overview | ○ | ◐ own allocation | ◐ child allocation | ◐ fees view | ○ | ○ |
 | HR/leave approve | ● | ● teacher leave | ◐ apply own | ○ | ◐ child leave apply | ○ | ◐ apply own | ◐ apply own |
 | Complaints | ● | ● | ◐ relevant | ◐ own | ◐ own | ◐ relevant | ◐ relevant | ◐ route |
-| Discipline | ● | ● | ○ | ○ | ○ | ○ | ○ | ○ |
+| Discipline | ● | ● | ○ | ◐ own read | ◐ child read | ○ | ○ | ○ |
 | Certificates issue | ● | ● | ○ | ◐ own download | ◐ child download | ◐ fee-clearance | ○ | ○ |
 | Website CMS | ● | ◐ announcements | ○ | ○ | ○ | ○ | ○ | ○ |
 | Reports/analytics | ● | ● | ◐ own classes | ○ | ○ | ● finance | ● library | ◐ admissions |
 | Settings/audit logs | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 
 Ownership rules: students → self; parents → verified parentStudents links only; teachers → teacherAssignments scope only. Changing an ID in a URL never grants access (checked in service layer).
+
+Discipline footnote (amended 2026-12-26): Parent/Student access is READ-ONLY and narrowly scoped — a parent sees only their own verified child's records, a student only their own; summary fields only (date, category, description, action taken), staff identity (`recordedBy`) is never exposed, and neither role can create, edit or delete records. Create/update remain Admin/Principal only. Teacher/Accountant/Librarian/Receptionist remain ○.

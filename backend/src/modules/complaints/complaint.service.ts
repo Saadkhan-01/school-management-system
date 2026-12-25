@@ -66,16 +66,33 @@ export async function transition(actor: Actor, id: string, input: { status: stri
   }
   return doc;
 }
-/* ---- Discipline: Admin/Principal ONLY (matrix) ---- */
+/* ---- Discipline: Admin/Principal full; Parent/Student READ-ONLY own scope ----
+ * Matrix amended 2026-12-26 (docs/permissions.md): Parent ◐ read own verified
+ * child's records, Student ◐ read own. Summary fields only for them —
+ * recordedBy (staff identity) is never exposed; create/update stay
+ * Admin/Principal only at route level. */
 export async function createDiscipline(actor: Actor, input: { studentId: string; incidentDate: Date; category: string; description: string; actionTaken: string }) {
   if (!(await Student.findById(input.studentId).lean())) throw new AppError(404, "STUDENT_NOT_FOUND", "Student not found");
   return DisciplineRecord.create({ student: input.studentId, incidentDate: input.incidentDate, category: input.category, description: input.description, actionTaken: input.actionTaken, recordedBy: actor.id });
 }
-export async function listDiscipline(query: Record<string, unknown>) {
+export async function listDiscipline(actor: Actor, query: Record<string, unknown>) {
   const { page, limit } = pageOptions(query); const filter: Record<string, unknown> = {};
-  if (typeof query.studentId === "string") filter.student = query.studentId;
+  const summaryOnly = actor.role === "parent" || actor.role === "student";
+  if (actor.role === "parent") {
+    const ids = await parentLinkedStudentIds(actor.id);
+    if (typeof query.studentId === "string") {
+      if (!ids.includes(query.studentId)) throw new AppError(403, "FORBIDDEN", "This student is not linked to your account");
+      filter.student = query.studentId;
+    } else filter.student = { $in: ids };
+  } else if (actor.role === "student") {
+    const self = await ownStudent(actor.id);
+    if (!self) throw new AppError(404, "STUDENT_PROFILE_NOT_LINKED", "No student record is linked to your account");
+    if (typeof query.studentId === "string" && query.studentId !== String(self._id)) throw new AppError(403, "FORBIDDEN", "You can only access your own records");
+    filter.student = self._id;
+  } else if (typeof query.studentId === "string") filter.student = query.studentId;
   if (typeof query.category === "string") filter.category = query.category;
-  const [items, total] = await Promise.all([DisciplineRecord.find(filter).populate("student", "firstName lastName admissionNumber").sort({ incidentDate: -1 }).skip((page - 1) * limit).limit(limit).lean(), DisciplineRecord.countDocuments(filter)]);
+  const q = DisciplineRecord.find(filter).select(summaryOnly ? "student incidentDate category description actionTaken createdAt" : "-__v");
+  const [items, total] = await Promise.all([q.populate("student", "firstName lastName admissionNumber").sort({ incidentDate: -1 }).skip((page - 1) * limit).limit(limit).lean(), DisciplineRecord.countDocuments(filter)]);
   return { items, meta: meta(page, limit, total) };
 }
 export async function updateDiscipline(id: string, input: Record<string, unknown>) { const doc = await DisciplineRecord.findByIdAndUpdate(id, input, { new: true }); if (!doc) throw new AppError(404, "RECORD_NOT_FOUND", "Discipline record not found"); return doc; }

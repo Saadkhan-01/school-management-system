@@ -9,6 +9,7 @@ export const STUDENT_NAV = [
   { to: '/student/certificates', label: 'Certificates', phase: 'P8' },
   { to: '/student/library', label: 'Library', phase: 'P8' },
   { to: '/student/complaints', label: 'Complaints', phase: 'P8' },
+  { to: '/student/discipline', label: 'Discipline', phase: 'P8' },
   { to: '/student/announcements', label: 'Announcements', phase: 'P6' },
   { to: '/student/calendar', label: 'Calendar', phase: 'P9' },
   { to: '/student/notifications', label: 'Notifications', phase: 'P9' },
