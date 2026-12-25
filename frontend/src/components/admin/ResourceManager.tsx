@@ -102,7 +102,7 @@ export default function ResourceManager<T extends Row>(props: {
         if (values[f.name] === '') values[f.name] = undefined;
       }
       let successMessage: string | void = undefined;
-      if (editing && props.onUpdate) await props.onUpdate(String(editing._id), values);
+      if (editing && props.onUpdate) await props.onUpdate(String(editing.id ?? editing._id), values);
       else if (props.onCreate) successMessage = await props.onCreate(values);
       setBanner({ kind: 'ok', text: successMessage || `${props.title} ${editing ? 'updated' : 'created'} successfully.` });
       setShowForm(false); setEditing(null);
@@ -167,12 +167,12 @@ export default function ResourceManager<T extends Row>(props: {
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="text-left border-b">{props.columns.map((c) => <th key={c.key} className="py-2 pr-3 font-medium">{c.label}</th>)}<th>Actions</th></tr></thead>
           <tbody>{items.map((row) => (
-            <tr key={String(row._id)} className="border-b last:border-0 align-top">
+            <tr key={String(row.id ?? row._id)} className="border-b last:border-0 align-top">
               {props.columns.map((c) => <td key={c.key} className="py-2 pr-3">{c.render ? c.render(row) : String(row[c.key] ?? '—')}</td>)}
               <td className="whitespace-nowrap py-2">
-                {props.detailPanel && <button className="text-brand font-medium mr-3" onClick={() => setDetailRow(detailRow?._id === row._id ? null : row)}>{props.detailLabel ?? 'View'}</button>}
+                {props.detailPanel && <button className="text-brand font-medium mr-3" onClick={() => setDetailRow((detailRow?.id ?? detailRow?._id) === (row.id ?? row._id) ? null : row)}>{props.detailLabel ?? 'View'}</button>}
                 {props.onUpdate && <button className="text-brand font-medium mr-3" onClick={() => openEdit(row)}>Edit</button>}
-                {props.onDelete && <button className="text-red-600 font-medium mr-3" onClick={async () => { if (window.confirm('Delete this record? This cannot be undone.')) { try { await props.onDelete!(String(row._id)); notify('ok', 'Record deleted.'); await load(); } catch (e) { notify('err', `Delete failed: ${apiErrorMessage(e)}`); } } }}>Delete</button>}
+                {props.onDelete && <button className="text-red-600 font-medium mr-3" onClick={async () => { if (window.confirm('Delete this record? This cannot be undone.')) { try { await props.onDelete!(String(row.id ?? row._id)); notify('ok', 'Record deleted.'); await load(); } catch (e) { notify('err', `Delete failed: ${apiErrorMessage(e)}`); } } }}>Delete</button>}
                 {props.rowActions?.(row, helpers)}
               </td>
             </tr>

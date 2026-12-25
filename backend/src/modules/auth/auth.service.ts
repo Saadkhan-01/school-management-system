@@ -5,7 +5,7 @@ import { AppError } from "../../utils/AppError";
 import { hashToken, randomToken, signAccessToken, signRefreshToken, verifyRefreshToken } from "../../utils/tokens";
 import { env } from "../../config/env";
 const SALT = 12;
-export const publicUser = (u: IUser) => ({ id: String(u._id), name: u.name, email: u.email, phone: u.phone ?? null, role: u.role, isActive: u.isActive, isVerified: u.isVerified, lastLoginAt: u.lastLoginAt });
+export const publicUser = (u: IUser) => ({ id: String(u._id), _id: String(u._id), name: u.name, email: u.email, phone: u.phone ?? null, role: u.role, isActive: u.isActive, isVerified: u.isVerified, lastLoginAt: u.lastLoginAt });
 async function issueTokens(u: IUser) {
   const accessToken = signAccessToken(String(u._id), u.role);
   const refreshToken = signRefreshToken(String(u._id));
