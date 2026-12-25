@@ -1,7 +1,8 @@
 
 import { AppError } from "../../utils/AppError";
 import { escapeRegex, pageOptions } from "../website/website.service";
-import { Book, BookCategory, BookCopy, BookIssue, LIBRARY_LOAN_DAYS, computeFineMinor, type IBookIssue } from "./library.model";
+import { Book, BookCategory, BookCopy, BookIssue, LibraryFinePayment, LIBRARY_LOAN_DAYS, computeFineMinor, deriveFineStatus, fineOutstandingMinor } from "./library.model";
+import { logActivity } from "../audit/audit.service";
 import { Student } from "../students/student.model";
 import { ownStudent, parentLinkedStudentIds } from "../academic-scope";
 import type { Actor } from "../academic-scope";
@@ -68,13 +69,13 @@ export async function issueBook(actor: Actor, input: { copyId: string; studentId
   const issue = await BookIssue.create({ copy: copy._id, book: copy.book, borrowerStudent: input.studentId, issuedBy: actor.id, issueDate, dueDate, fineAmount: 0, fineStatus: "none" });
   copy.status = "issued"; await copy.save(); return issue;
 }
-export async function returnBook(input: { returnDate?: Date; fineStatus?: string }, issueId: string) {
+export async function returnBook(input: { returnDate?: Date }, issueId: string) {
   const issue = await BookIssue.findById(issueId); if (!issue) throw new AppError(404, "ISSUE_NOT_FOUND", "Issue record not found");
   if (issue.returnDate) throw new AppError(409, "ALREADY_RETURNED", "This copy has already been returned");
   const returnDate = input.returnDate ?? new Date();
   if (returnDate < issue.issueDate) throw new AppError(422, "RETURN_BEFORE_ISSUE", "Return date cannot be before the issue date");
   const fine = computeFineMinor(issue.dueDate, returnDate);
-  issue.returnDate = returnDate; issue.fineAmount = fine; issue.fineStatus = fine > 0 ? (input.fineStatus as IBookIssue["fineStatus"]) ?? "unpaid" : "none";
+  issue.returnDate = returnDate; issue.fineAmount = fine; issue.finePaidAmount = 0; issue.fineWaivedAmount = 0; issue.fineStatus = fine > 0 ? "unpaid" : "none";
   await issue.save();
   await BookCopy.findByIdAndUpdate(issue.copy, { status: "available" });
   return issue;
@@ -92,7 +93,8 @@ export async function listIssues(actor: Actor, query: Record<string, unknown>) {
   if (query.overdue === "true") { filter.returnDate = { $exists: false }; filter.dueDate = { $lt: new Date() }; }
   const [items, total] = await Promise.all([BookIssue.find(filter).populate("book", "title author").populate("copy", "copyCode").populate("borrowerStudent", "firstName lastName admissionNumber").sort({ issueDate: -1 }).skip((page - 1) * limit).limit(limit).lean(), BookIssue.countDocuments(filter)]);
   // Students/parents must not see other borrowers: scope above already restricts rows to their own/linked students.
-  return { items, meta: meta(page, limit, total) };
+  const withOutstanding = items.map((i) => ({ ...i, fineOutstanding: fineOutstandingMinor(i) }));
+  return { items: withOutstanding, meta: meta(page, limit, total) };
 }
 export async function reportSummary() {
   const now = new Date();
@@ -103,4 +105,37 @@ export async function reportSummary() {
   ]);
   const fineTotals: Record<string, number> = {}; for (const f of fines) fineTotals[String(f._id)] = Number(f.total);
   return { totalBooks, totalCopies, availableCopies: available, issuedCopies: issued, overdueOpenIssues: overdueCount, fineTotalsMinor: fineTotals, loanDays: LIBRARY_LOAN_DAYS };
+}
+
+/** Collect a library fine (full outstanding by default, or a partial amount). Overpayment refused; receipt record + audit. */
+export async function collectFine(actor: Actor, issueId: string, input: { amount?: number; method: "cash" | "bank-transfer" | "manual"; reference?: string }) {
+  const issue = await BookIssue.findById(issueId); if (!issue) throw new AppError(404, "ISSUE_NOT_FOUND", "Issue record not found");
+  const outstanding = fineOutstandingMinor(issue);
+  if (outstanding <= 0) throw new AppError(409, "NO_FINE_OUTSTANDING", "This issue has no outstanding fine to collect");
+  const amount = input.amount ?? outstanding;
+  if (!Number.isInteger(amount) || amount <= 0) throw new AppError(422, "INVALID_AMOUNT", "Amount must be a positive integer (minor units)");
+  if (amount > outstanding) throw new AppError(422, "FINE_OVERPAYMENT", `Amount exceeds the outstanding fine of ${outstanding} minor units`);
+  const payment = await LibraryFinePayment.create({ issue: issue._id, student: issue.borrowerStudent, amount, method: input.method, reference: input.reference, receivedBy: actor.id });
+  issue.finePaidAmount = (issue.finePaidAmount ?? 0) + amount;
+  issue.fineStatus = deriveFineStatus(issue);
+  await issue.save();
+  await logActivity({ actor, action: "library.fine.collect", entityKind: "BookIssue", entityId: String(issue._id), summary: `Library fine collected: ${amount} minor units via ${input.method}; outstanding now ${fineOutstandingMinor(issue)}`, metadata: { amount, method: input.method, fineStatus: issue.fineStatus } });
+  return { issue: { ...issue.toObject(), fineOutstanding: fineOutstandingMinor(issue) }, payment };
+}
+/** Waive the remaining fine with a recorded reason. The fine record is never deleted. */
+export async function waiveFine(actor: Actor, issueId: string, input: { reason: string }) {
+  const issue = await BookIssue.findById(issueId); if (!issue) throw new AppError(404, "ISSUE_NOT_FOUND", "Issue record not found");
+  const outstanding = fineOutstandingMinor(issue);
+  if (outstanding <= 0) throw new AppError(409, "NO_FINE_OUTSTANDING", "This issue has no outstanding fine to waive");
+  issue.fineWaivedAmount = (issue.fineWaivedAmount ?? 0) + outstanding;
+  issue.fineWaiveReason = input.reason; issue.fineWaivedBy = actor.id as never; issue.fineWaivedAt = new Date();
+  issue.fineStatus = deriveFineStatus(issue);
+  await issue.save();
+  await logActivity({ actor, action: "library.fine.waive", entityKind: "BookIssue", entityId: String(issue._id), summary: `Library fine waived: ${outstanding} minor units. Reason: ${input.reason}`, metadata: { waivedAmount: outstanding, reason: input.reason } });
+  return { ...issue.toObject(), fineOutstanding: 0 };
+}
+export async function listFinePayments(actor: Actor, issueId: string) {
+  const issue = await BookIssue.findById(issueId).lean(); if (!issue) throw new AppError(404, "ISSUE_NOT_FOUND", "Issue record not found");
+  await scopeStudentIds(actor, String(issue.borrowerStudent));
+  return LibraryFinePayment.find({ issue: issueId }).populate("receivedBy", "name email").sort({ createdAt: -1 }).lean();
 }

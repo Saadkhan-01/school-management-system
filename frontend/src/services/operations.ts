@@ -17,6 +17,8 @@ export const listIssues = (params = {}) => list('/library/issues', 'issues', par
 export const listOverdue = () => list('/library/overdue', 'issues');
 export const issueBook = (b: Record<string, unknown>) => one(api.post('/library/issues', b), 'issue');
 export const returnBook = (id: string, b: Record<string, unknown> = {}) => one(api.post(`/library/issues/${id}/return`, b), 'issue');
+export const collectFine = (id: string, b: Record<string, unknown> = {}) => api.post(`/library/issues/${id}/fine/collect`, b).then((r) => r.data.data);
+export const waiveFine = (id: string, reason: string) => one(api.post(`/library/issues/${id}/fine/waive`, { reason }), 'issue');
 export async function librarySummary(): Promise<Row> { const r = await api.get('/library/reports/summary'); return r.data.data as Row; }
 /* Transport */
 export const listBuses = () => list('/transport/buses', 'buses');

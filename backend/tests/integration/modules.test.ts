@@ -68,6 +68,67 @@ describe("§36 Library / Transport / Inventory / Leave / Certificates", () => {
     expect(ret.body.data.issue.fineStatus).toBe("unpaid");
   });
 
+  it("library fines: partial collect → remaining, overpay refused, full collect → paid, receipt records, RBAC", async () => {
+    const cat = await api().post("/api/v1/library/categories").set(bearer(tok.librarian)).send({ name: "History" });
+    const book = await api().post("/api/v1/library/books").set(bearer(tok.librarian)).send({ title: "World History", author: "H. Author", categoryId: cat.body.data.category._id });
+    const copy = await api().post("/api/v1/library/copies").set(bearer(tok.librarian)).send({ bookId: book.body.data.book._id, copyCode: "HIS-001" });
+    const now = Date.now();
+    const seeded = await BookIssue.create({ book: book.body.data.book._id, copy: copy.body.data.copy._id, borrowerStudent: fx.studentA._id, issuedBy: fx.librarian.id, issueDate: new Date(now - 20 * 86_400_000), dueDate: new Date(now - 6 * 86_400_000) });
+    const ret = await api().post(`/api/v1/library/issues/${seeded._id}/return`).set(bearer(tok.librarian)).send({});
+    expect(ret.body.data.issue.fineAmount).toBe(3000);
+    expect(ret.body.data.issue.fineStatus).toBe("unpaid");
+
+    // Parent can see the child's fine status but cannot collect.
+    const parentView = await api().get("/api/v1/library/issues").set(bearer(tok.parent));
+    const mine = parentView.body.data.issues.find((i: { _id: string }) => i._id === String(seeded._id));
+    expect(mine.fineOutstanding).toBe(3000);
+    const parentCollect = await api().post(`/api/v1/library/issues/${seeded._id}/fine/collect`).set(bearer(tok.parent)).send({});
+    expect(parentCollect.status).toBe(403);
+
+    const over = await api().post(`/api/v1/library/issues/${seeded._id}/fine/collect`).set(bearer(tok.librarian)).send({ amount: 3001, method: "cash" });
+    expect(over.status).toBe(422);
+    expect(over.body.error.code).toBe("FINE_OVERPAYMENT");
+
+    const partial = await api().post(`/api/v1/library/issues/${seeded._id}/fine/collect`).set(bearer(tok.librarian)).send({ amount: 1000, method: "cash" });
+    expect(partial.status).toBe(201);
+    expect(partial.body.data.issue.fineStatus).toBe("partial");
+    expect(partial.body.data.issue.fineOutstanding).toBe(2000);
+    expect(partial.body.data.payment.amount).toBe(1000);
+    expect(partial.body.data.payment.method).toBe("cash");
+
+    const rest = await api().post(`/api/v1/library/issues/${seeded._id}/fine/collect`).set(bearer(tok.admin)).send({ method: "bank-transfer" });
+    expect(rest.status).toBe(201);
+    expect(rest.body.data.issue.fineStatus).toBe("paid");
+    expect(rest.body.data.issue.fineOutstanding).toBe(0);
+    expect(rest.body.data.payment.amount).toBe(2000);
+
+    const again = await api().post(`/api/v1/library/issues/${seeded._id}/fine/collect`).set(bearer(tok.librarian)).send({});
+    expect(again.status).toBe(409);
+
+    const payments = await api().get(`/api/v1/library/issues/${seeded._id}/fine/payments`).set(bearer(tok.parent));
+    expect(payments.status).toBe(200);
+    expect(payments.body.data.payments).toHaveLength(2);
+  });
+
+  it("library fines: waive needs a reason, waived fine cannot be collected, record kept", async () => {
+    const cat = await api().post("/api/v1/library/categories").set(bearer(tok.librarian)).send({ name: "Geography" });
+    const book = await api().post("/api/v1/library/books").set(bearer(tok.librarian)).send({ title: "Atlas", author: "G. Author", categoryId: cat.body.data.category._id });
+    const copy = await api().post("/api/v1/library/copies").set(bearer(tok.librarian)).send({ bookId: book.body.data.book._id, copyCode: "GEO-001" });
+    const now = Date.now();
+    const seeded = await BookIssue.create({ book: book.body.data.book._id, copy: copy.body.data.copy._id, borrowerStudent: fx.studentB._id, issuedBy: fx.librarian.id, issueDate: new Date(now - 16 * 86_400_000), dueDate: new Date(now - 2 * 86_400_000) });
+    await api().post(`/api/v1/library/issues/${seeded._id}/return`).set(bearer(tok.librarian)).send({});
+
+    const noReason = await api().post(`/api/v1/library/issues/${seeded._id}/fine/waive`).set(bearer(tok.librarian)).send({ reason: "" });
+    expect(noReason.status).toBe(422);
+    const waived = await api().post(`/api/v1/library/issues/${seeded._id}/fine/waive`).set(bearer(tok.librarian)).send({ reason: "Book was returned to the wrong shelf" });
+    expect(waived.status).toBe(200);
+    expect(waived.body.data.issue.fineStatus).toBe("waived");
+    expect(waived.body.data.issue.fineAmount).toBe(1000); // record kept, not deleted
+    expect(waived.body.data.issue.fineWaiveReason).toContain("wrong shelf");
+    const collect = await api().post(`/api/v1/library/issues/${seeded._id}/fine/collect`).set(bearer(tok.librarian)).send({});
+    expect(collect.status).toBe(409);
+  });
+
   it("transport: allocation beyond vehicle capacity → 409 BUS_CAPACITY_FULL", async () => {
     const third = await api().post("/api/v1/students").set(bearer(tok.admin)).send({
       firstName: "Third", lastName: "Rider", dateOfBirth: "2014-03-03", gender: "female",
