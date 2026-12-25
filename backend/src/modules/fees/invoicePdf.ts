@@ -28,7 +28,7 @@ export function renderChallanPdf(inv: Row): InstanceType<typeof PDFDocument> {
   doc.text(`Admission No: ${String(student.admissionNumber ?? "")}`);
   doc.text(`Class: ${nameOf(enrollment.schoolClass)}${enrollment.section ? ` — Section ${nameOf(enrollment.section)}` : ""}`);
   doc.text(`Session: ${nameOf(inv.session)}`);
-  doc.text(`Fee Structure: ${nameOf(inv.feeStructure)}${inv.periodLabel ? ` (${String(inv.periodLabel)})` : ""}`);
+  doc.text(inv.kind === "transport" ? `Transport fee${inv.periodLabel ? ` (${String(inv.periodLabel)})` : ""}` : `Fee Structure: ${nameOf(inv.feeStructure)}${inv.periodLabel ? ` (${String(inv.periodLabel)})` : ""}`);
   doc.text(`Due Date: ${inv.dueDate ? new Date(String(inv.dueDate)).toLocaleDateString() : ""}`);
   doc.text(`Status: ${String(inv.status ?? "")}`);
   doc.moveDown(1);

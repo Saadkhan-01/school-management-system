@@ -123,12 +123,19 @@ export interface InvoiceHistoryEntry {
   detail?: string;
 }
 
+export const INVOICE_KINDS = ["fees", "transport"] as const;
+export type InvoiceKind = (typeof INVOICE_KINDS)[number];
+
 export interface IInvoice extends Document {
   invoiceNumber: string;
+  /** "fees" = from a fee structure; "transport" = monthly transport billing
+   * (no fee structure, no tuition scholarship; allocation linked instead). */
+  kind: InvoiceKind;
   student: mongoose.Types.ObjectId;
-  enrollment: mongoose.Types.ObjectId;
+  enrollment?: mongoose.Types.ObjectId;
   session: mongoose.Types.ObjectId;
-  feeStructure: mongoose.Types.ObjectId;
+  feeStructure?: mongoose.Types.ObjectId;
+  transportAllocation?: mongoose.Types.ObjectId;
   periodLabel?: string;
   lineItems: FeeLineItem[];
   adjustments: InvoiceAdjustment[];
@@ -168,9 +175,11 @@ const historySchema = new Schema<InvoiceHistoryEntry>({
 const invoiceSchema = new Schema<IInvoice>({
   invoiceNumber: { type: String, required: true, unique: true, trim: true, uppercase: true, index: true },
   student: { type: Schema.Types.ObjectId, ref: "Student", required: true, index: true },
-  enrollment: { type: Schema.Types.ObjectId, ref: "Enrollment", required: true, index: true },
+  kind: { type: String, enum: INVOICE_KINDS, default: "fees", index: true },
+  enrollment: { type: Schema.Types.ObjectId, ref: "Enrollment", index: true },
   session: { type: Schema.Types.ObjectId, ref: "AcademicSession", required: true, index: true },
-  feeStructure: { type: Schema.Types.ObjectId, ref: "FeeStructure", required: true, index: true },
+  feeStructure: { type: Schema.Types.ObjectId, ref: "FeeStructure", index: true },
+  transportAllocation: { type: Schema.Types.ObjectId, ref: "TransportAllocation", index: true },
   periodLabel: { type: String, trim: true, maxlength: 80 },
   lineItems: { type: [lineItemSchema], required: true },
   adjustments: { type: [adjustmentSchema], default: [] },
@@ -197,7 +206,13 @@ const invoiceSchema = new Schema<IInvoice>({
 // Bulk-generation guard (§12): one invoice per student per fee structure per period.
 invoiceSchema.index(
   { student: 1, feeStructure: 1, periodLabel: 1 },
-  { unique: true, partialFilterExpression: { status: { $ne: "cancelled" } }, name: "one_invoice_per_student_structure_period" },
+  { unique: true, partialFilterExpression: { status: { $ne: "cancelled" }, kind: "fees" }, name: "one_invoice_per_student_structure_period" },
+);
+// Transport billing guard: one transport invoice per student per period
+// (re-running monthly billing skips, never duplicates).
+invoiceSchema.index(
+  { student: 1, periodLabel: 1 },
+  { unique: true, partialFilterExpression: { status: { $ne: "cancelled" }, kind: "transport" }, name: "one_transport_invoice_per_student_period" },
 );
 export const Invoice = (mongoose.models.Invoice as mongoose.Model<IInvoice>) || mongoose.model<IInvoice>("Invoice", invoiceSchema);
 

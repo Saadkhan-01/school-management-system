@@ -5,8 +5,17 @@ export interface IBus extends Document { name: string; registrationNumber: strin
 const busSchema = new Schema<IBus>({ name: { type: String, required: true, trim: true, maxlength: 120 }, registrationNumber: { type: String, required: true, trim: true, maxlength: 40, unique: true }, capacity: { type: Number, required: true, min: 1, max: 200, validate: { validator: Number.isInteger, message: "Capacity must be an integer" } }, driverName: { type: String, required: true, trim: true, maxlength: 120 }, driverPhone: { type: String, required: true, trim: true, maxlength: 30 }, insuranceExpiry: { type: Date }, registrationExpiry: { type: Date }, fitnessExpiry: { type: Date }, isActive: { type: Boolean, default: true } }, { timestamps: true });
 export const Bus = (mongoose.models.Bus as mongoose.Model<IBus>) || mongoose.model<IBus>("Bus", busSchema);
 
-export interface IRoute extends Document { name: string; stops: string[]; createdAt: Date; updatedAt: Date }
-const routeSchema = new Schema<IRoute>({ name: { type: String, required: true, trim: true, maxlength: 120, unique: true }, stops: { type: [String], required: true, validate: { validator: (v: string[]) => v.length > 0, message: "A route needs at least one stop" } } }, { timestamps: true });
+export interface StopFee { stop: string; amount: number }
+/**
+ * Monthly transport fee (integer minor units): `monthlyFee` is the route
+ * default; `stopFees` overrides it per stop (nearer stops can cost less).
+ * 0 / absent means "no fee set" — billing skips those allocations honestly
+ * instead of inventing a charge. Stops stay plain strings (existing API);
+ * stopFees entries must name a stop on the route (service-checked).
+ */
+export interface IRoute extends Document { name: string; stops: string[]; monthlyFee: number; stopFees: StopFee[]; createdAt: Date; updatedAt: Date }
+const stopFeeSchema = new Schema<StopFee>({ stop: { type: String, required: true, trim: true, maxlength: 120 }, amount: { type: Number, required: true, min: 0, validate: { validator: Number.isInteger, message: "Fee must be integer minor units" } } }, { _id: false });
+const routeSchema = new Schema<IRoute>({ name: { type: String, required: true, trim: true, maxlength: 120, unique: true }, stops: { type: [String], required: true, validate: { validator: (v: string[]) => v.length > 0, message: "A route needs at least one stop" } }, monthlyFee: { type: Number, default: 0, min: 0, validate: { validator: Number.isInteger, message: "Fee must be integer minor units" } }, stopFees: { type: [stopFeeSchema], default: [] } }, { timestamps: true });
 export const TransportRoute = (mongoose.models.TransportRoute as mongoose.Model<IRoute>) || mongoose.model<IRoute>("TransportRoute", routeSchema);
 
 export const ALLOCATION_STATUSES = ["active","cancelled"] as const;

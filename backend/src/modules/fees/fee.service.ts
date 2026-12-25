@@ -278,10 +278,10 @@ async function createInvoiceWithRetry(data: Record<string, unknown>): Promise<II
       if (e.code === 11000) {
         // Either the number collided (retry with a fresh sequence) or the
         // student+structure+period guard fired — distinguish by re-checking.
-        const guard = await Invoice.findOne({
-          student: data.student, feeStructure: data.feeStructure, periodLabel: data.periodLabel ?? undefined,
-          status: { $ne: "cancelled" },
-        }).select("_id invoiceNumber").lean();
+        const guard = await Invoice.findOne(data.kind === "transport"
+          ? { student: data.student, kind: "transport", periodLabel: data.periodLabel, status: { $ne: "cancelled" } }
+          : { student: data.student, feeStructure: data.feeStructure, periodLabel: data.periodLabel ?? undefined, status: { $ne: "cancelled" } },
+        ).select("_id invoiceNumber").lean();
         if (guard && attempt > 0) throw new AppError(409, "INVOICE_ALREADY_EXISTS", `An invoice already exists for this student, fee structure and period (${guard.invoiceNumber})`);
         lastErr = err;
         continue;
@@ -392,6 +392,64 @@ export async function bulkGenerateInvoices(actor: Actor, input: { feeStructureId
     }
   }
   return { created, skipped, errors, totalEnrolled: enrollments.length, feeStructureId: input.feeStructureId, periodLabel: input.periodLabel ?? structure.periodLabel ?? null };
+}
+
+/**
+ * Monthly transport invoice (§21 billing). Deliberately separate from fee
+ * structures: NO tuition scholarship is applied (scholarships discount
+ * tuition, not transport — documented policy), partial payments allowed,
+ * no late-fee policy. Idempotent per student+period via the
+ * one_transport_invoice_per_student_period unique partial index; an
+ * existing invoice is reported, never duplicated. The student's active
+ * enrollment is linked when one exists but is not required — the
+ * allocation itself is the billing basis.
+ */
+export async function generateTransportInvoice(actor: Actor, input: {
+  studentId: string; sessionId: string; allocationId: string;
+  routeName: string; stop: string; amount: number; period: string; dueDate: Date;
+}): Promise<{ status: "created" | "existing"; invoice: { id: string; invoiceNumber: string; totalDue: number } }> {
+  const existing = await Invoice.findOne({ student: input.studentId, kind: "transport", periodLabel: input.period, status: { $ne: "cancelled" } })
+    .select("_id invoiceNumber totalDue").lean();
+  if (existing) return { status: "existing", invoice: { id: String(existing._id), invoiceNumber: existing.invoiceNumber, totalDue: existing.totalDue } };
+  const enrollment = await Enrollment.findOne({ student: input.studentId, session: input.sessionId, status: "active" }).select("_id").lean();
+  const lineItems = [{ label: `Transport — ${input.routeName} / ${input.stop} (${input.period})`, amount: input.amount }];
+  const totals = computeInvoiceTotals(lineItems, []);
+  try {
+    const doc = await createInvoiceWithRetry({
+      kind: "transport",
+      student: input.studentId,
+      enrollment: enrollment?._id,
+      session: input.sessionId,
+      transportAllocation: input.allocationId,
+      periodLabel: input.period,
+      lineItems,
+      adjustments: [],
+      subtotal: totals.subtotal,
+      totalDue: totals.totalDue,
+      amountPaid: 0,
+      dueDate: input.dueDate,
+      status: totals.totalDue === 0 ? "paid" : "unpaid",
+      partialPaymentsAllowed: true,
+      lateFeePolicy: { type: "flat", value: 0, graceDays: 0 },
+      issuedBy: actor.id,
+      history: [{ at: new Date(), by: actor.id, action: "generated", detail: `Transport invoice for ${input.period} (${input.routeName} / ${input.stop})` }],
+    });
+    await logActivity({ actor, action: "invoice.transport.generate", entityKind: "invoice", entityId: String(doc._id), summary: `Generated transport invoice ${doc.invoiceNumber}`, metadata: { invoiceNumber: doc.invoiceNumber, studentId: input.studentId, totalDue: totals.totalDue, period: input.period } });
+    await notify({
+      userIds: await userIdsForStudents([input.studentId]).catch(() => []),
+      type: "fee-invoice-generated", title: `New transport invoice ${doc.invoiceNumber}`,
+      body: `A transport invoice of ${totals.totalDue} minor units for ${input.period} has been generated. Due date: ${new Date(input.dueDate).toISOString().slice(0, 10)}.`,
+      related: { kind: "invoice", id: String(doc._id) }, createdBy: actor.id,
+    });
+    return { status: "created", invoice: { id: String(doc._id), invoiceNumber: doc.invoiceNumber, totalDue: doc.totalDue } };
+  } catch (err) {
+    if (err instanceof AppError && err.code === "INVOICE_ALREADY_EXISTS") {
+      const now = await Invoice.findOne({ student: input.studentId, kind: "transport", periodLabel: input.period, status: { $ne: "cancelled" } })
+        .select("_id invoiceNumber totalDue").lean();
+      if (now) return { status: "existing", invoice: { id: String(now._id), invoiceNumber: now.invoiceNumber, totalDue: now.totalDue } };
+    }
+    throw err;
+  }
 }
 
 /* ---------------- Auto-invoice on enrollment (§16 step 11) ---------------- */

@@ -8,6 +8,7 @@ import {
   updateFeeStructure, updateScholarship,
 } from '../../services/finance';
 import { Banner, btnCls, ghostBtnCls, inputCls, labelCls } from '../../pages/teacher/shared';
+import { generateTransportInvoices } from '../../services/operations';
 
 /* Phase 7 finance panels — shared by the Accountant portal pages and the
  * Admin Finance page (same APIs, same rules; the server enforces RBAC and
@@ -213,6 +214,7 @@ export function InvoicesPanel() {
   const [gen, setGen] = useState({ search: '', studentId: '', feeStructureId: '', dueDate: '', periodLabel: '' });
   const [found, setFound] = useState<Row[]>([]);
   const [bulk, setBulk] = useState({ feeStructureId: '', dueDate: '', periodLabel: '' });
+  const [transportPeriod, setTransportPeriod] = useState(new Date().toISOString().slice(0, 7));
   const [selected, setSelected] = useState<Row | null>(null);
   const [adj, setAdj] = useState({ label: '', amount: '', type: 'discount' });
   const [cancelReason, setCancelReason] = useState('');
@@ -276,6 +278,12 @@ export function InvoicesPanel() {
           <div><label className={labelCls}>Period label (optional)</label><input className={inputCls} value={bulk.periodLabel} onChange={(e) => setBulk({ ...bulk, periodLabel: e.target.value })} /></div>
         </div>
         <button className={btnCls} onClick={() => void generateBulk()} disabled={!bulk.feeStructureId || !bulk.dueDate}>Bulk generate</button>
+      </div>
+      <div className="bg-white rounded-xl shadow-sm p-5 space-y-3">
+        <h3 className="font-semibold">Generate transport invoices</h3>
+        <p className="text-sm text-slate-600">One invoice per active transport allocation for the month (stop fee if set, otherwise the route monthly fee; set fees in Admin → Transport → Routes). Already-billed students and allocations with no fee set are skipped and counted — never duplicated. Mid-month allocations are billed the full month.</p>
+        <div><label className={labelCls}>Month</label><input type="month" className={inputCls} value={transportPeriod} onChange={(e) => setTransportPeriod(e.target.value)} /></div>
+        <button className={btnCls} disabled={!transportPeriod} onClick={() => void (async () => { setBanner(null); try { const out = await generateTransportInvoices({ period: transportPeriod }); setBanner({ kind: 'ok', text: `Transport billing for ${String(out.period)}: ${String(out.created)} created, ${String(out.skippedExisting)} already billed, ${String(out.skippedNoFee)} skipped (no fee set), ${((out.errors as Row[]) ?? []).length} errors, out of ${String(out.totalAllocations)} active allocations.` }); await load(); } catch (e) { setBanner({ kind: 'err', text: `Transport billing failed: ${apiErrorMessage(e)}` }); } })()}>Generate transport invoices</button>
       </div>
     </div>
 

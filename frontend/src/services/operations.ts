@@ -25,6 +25,8 @@ export const listBuses = () => list('/transport/buses', 'buses');
 export const createBus = (b: Record<string, unknown>) => one(api.post('/transport/buses', b), 'bus');
 export const listRoutes = () => list('/transport/routes', 'routes');
 export const createRoute = (b: Record<string, unknown>) => one(api.post('/transport/routes', b), 'route');
+export const updateRoute = (id: string, b: Record<string, unknown>) => one(api.patch(`/transport/routes/${id}`, b), 'route');
+export const generateTransportInvoices = (b: Record<string, unknown>) => api.post('/transport/billing/generate', b).then((r) => r.data.data as Row);
 export const listAllocations = (params = {}) => list('/transport/allocations', 'allocations', params);
 export const createAllocation = (b: Record<string, unknown>) => one(api.post('/transport/allocations', b), 'allocation');
 export const cancelAllocation = (id: string) => one(api.post(`/transport/allocations/${id}/cancel`, {}), 'allocation');
