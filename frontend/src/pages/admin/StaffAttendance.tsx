@@ -12,12 +12,12 @@ export default function AdminStaffAttendance() {
   const employees = useLoader(async () => { const out = await listUsers({ limit: 100 }); const rows = (out as unknown as { items?: Row[] }).items ?? (out as unknown as Row[]); return rows.filter((u: Row) => ['teacher','accountant','librarian','receptionist','principal','admin'].includes(String(u.role))); });
   const [form, setForm] = useState({ userId: '', date: '', status: 'present' });
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const submit = async () => { try { await markStaffAttendance({ userId: form.userId, date: form.date, status: form.status }); setMsg({ kind: 'ok', text: 'Staff attendance marked.' }); records.reload(); } catch (e) { setMsg({ kind: 'err', text: apiErrorMessage(e) }); } };
+  const submit = async () => { if (!form.userId || !form.date) { setMsg({ kind: 'err', text: 'Select an employee and a date first.' }); return; } try { await markStaffAttendance({ userId: form.userId, date: form.date, status: form.status }); setMsg({ kind: 'ok', text: 'Staff attendance marked.' }); records.reload(); } catch (e) { setMsg({ kind: 'err', text: apiErrorMessage(e) }); } };
   return (<DashboardLayout role="admin" title="Staff Attendance" nav={ADMIN_NAV}><div className="space-y-4">
     <Banner banner={msg ?? records.banner} />
     <Section title="Mark staff attendance (one record per staff member per day)">
       <div className="grid md:grid-cols-3 gap-3">
-        <div><label className={labelCls}>Employee</label><select className={inputCls} value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}><option value="">Select…</option>{(employees.data ?? []).map((e) => <option key={e._id} value={e._id}>{String(e.name ?? '')} ({String(e.role ?? '')})</option>)}</select></div>
+        <div><label className={labelCls}>Employee</label><select className={inputCls} value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}><option value="">Select…</option>{(employees.data ?? []).map((e) => { const uid = String(e.id ?? e._id ?? ''); return <option key={uid} value={uid}>{String(e.name ?? '')} ({String(e.role ?? '')})</option>; })}</select></div>
         <div><label className={labelCls}>Date</label><input className={inputCls} type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
         <div><label className={labelCls}>Status</label><select className={inputCls} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>{['present', 'absent', 'late', 'on-leave'].map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
       </div>
