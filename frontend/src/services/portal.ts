@@ -41,3 +41,15 @@ export async function updateMyProfile(body: { name?: string; phone?: string }): 
 export async function changeMyPassword(body: { currentPassword: string; newPassword: string }): Promise<void> {
   await api.post('/auth/change-password', body);
 }
+
+export async function totpSetup(currentPassword: string): Promise<{ secret: string; otpauthUrl: string }> {
+  const r = await api.post('/auth/2fa/setup', { currentPassword });
+  return r.data.data as { secret: string; otpauthUrl: string };
+}
+export async function totpEnable(code: string): Promise<{ recoveryCodes: string[] }> {
+  const r = await api.post('/auth/2fa/enable', { code });
+  return r.data.data as { recoveryCodes: string[] };
+}
+export async function totpDisable(currentPassword: string, code: string): Promise<void> {
+  await api.post('/auth/2fa/disable', { currentPassword, code });
+}

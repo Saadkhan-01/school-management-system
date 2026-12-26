@@ -10,6 +10,8 @@ import {
 export const ADMIN_NAV = [
   { to: '/admin/dashboard', label: 'Dashboard', phase: 'P4' },
   { to: '/admin/users', label: 'User Management', phase: 'P4' },
+  { to: '/admin/roles', label: 'Roles & Permissions', phase: 'P4' },
+  { to: '/admin/settings', label: 'Account Settings', phase: 'P4' },
   { to: '/admin/students', label: 'Students', phase: 'P4' },
   { to: '/admin/parents', label: 'Parents', phase: 'P4' },
   { to: '/admin/teachers', label: 'Teachers', phase: 'P4' },

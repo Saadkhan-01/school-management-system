@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiErrorMessage, tokenStore } from '../../services/api';
 import { getReportCard, refName, reportCardPdfUrl, type Row } from '../../services/academic';
-import { changeMyPassword, getMyAccount, getStudentPortal, listPortalAnnouncements, updateMyProfile } from '../../services/portal';
+import { changeMyPassword, getMyAccount, getStudentPortal, listPortalAnnouncements, totpDisable, totpEnable, totpSetup, updateMyProfile } from '../../services/portal';
 import { Banner, btnCls, ghostBtnCls, inputCls, labelCls } from '../teacher/shared';
 
 /* Phase 6 portal building blocks shared by the Student and Parent portals.
@@ -11,9 +11,12 @@ import { Banner, btnCls, ghostBtnCls, inputCls, labelCls } from '../teacher/shar
 
 export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
 
-export function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (<div className="bg-white rounded-xl shadow-sm p-5">
-    <h3 className="font-semibold mb-3">{title}</h3>
+export function Section({ title, children, className = '', action, hideTitleOnPrint = false }: { title: string; children: React.ReactNode; className?: string; action?: React.ReactNode; hideTitleOnPrint?: boolean }) {
+  return (<div className={`bg-white rounded-xl shadow-sm p-5 ${className}`}>
+    <div className={`flex items-center justify-between gap-3 mb-3 ${hideTitleOnPrint ? 'print:hidden' : ''}`}>
+      <h3 className="font-semibold">{title}</h3>
+      {action}
+    </div>
     {children}
   </div>);
 }
@@ -27,10 +30,11 @@ export function enrollmentLine(enrollment: Row | null | undefined): string {
   return `${refName(enrollment.schoolClass)} · Section ${refName(enrollment.section)} · ${refName(enrollment.session)}`;
 }
 
-/** Weekly timetable grouped by weekday (canonical Mon→Sun order). */
+/** Weekly timetable grouped by weekday (canonical Mon→Sun order), screen only —
+ *  printing uses PrintableTimetableTable (components/TimetablePrint.tsx). */
 export function TimetableGrid({ entries }: { entries: Row[] }) {
   if (entries.length === 0) return <p className="text-sm text-slate-500">No timetable entries have been published for this class yet.</p>;
-  return (<div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+  return (<div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4 print:hidden">
     {WEEKDAYS.map((day) => {
       const dayEntries = entries.filter((e) => String(e.weekday) === day).sort((a, b) => Number(a.periodNumber) - Number(b.periodNumber));
       if (dayEntries.length === 0) return null;
@@ -92,6 +96,8 @@ export function AnnouncementsPanel() {
   const [items, setItems] = useState<Row[]>([]);
   const [audiences, setAudiences] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [totpPw, setTotpPw] = useState(''); const [totpSecret, setTotpSecret] = useState(''); const [totpUrl, setTotpUrl] = useState('');
+  const [totpCode, setTotpCode] = useState(''); const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     (async () => {
@@ -132,6 +138,8 @@ export function AccountSettings() {
   const [newPassword, setNewPassword] = useState('');
   const [banner, setBanner] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [totpPw, setTotpPw] = useState(''); const [totpSecret, setTotpSecret] = useState(''); const [totpUrl, setTotpUrl] = useState('');
+  const [totpCode, setTotpCode] = useState(''); const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -160,6 +168,10 @@ export function AccountSettings() {
     } catch (e) { setBanner({ kind: 'err', text: `Could not change password: ${apiErrorMessage(e)}` }); }
   };
 
+  const startTotp = async () => { setBanner(null); try { const out = await totpSetup(totpPw); setTotpSecret(out.secret); setTotpUrl(out.otpauthUrl); } catch (e) { setBanner({ kind: 'err', text: apiErrorMessage(e) }); } };
+  const enableTotp = async () => { setBanner(null); try { const out = await totpEnable(totpCode.trim()); setRecoveryCodes(out.recoveryCodes); setTotpSecret(''); setTotpCode(''); setTotpPw(''); await load(); setBanner({ kind: 'ok', text: 'Two-factor authentication is ON. Save the recovery codes below somewhere safe — they are shown only once.' }); } catch (e) { setBanner({ kind: 'err', text: apiErrorMessage(e) }); } };
+  const disableTotp = async () => { setBanner(null); try { await totpDisable(totpPw, totpCode.trim()); setTotpPw(''); setTotpCode(''); setRecoveryCodes([]); await load(); setBanner({ kind: 'ok', text: 'Two-factor authentication is OFF.' }); } catch (e) { setBanner({ kind: 'err', text: apiErrorMessage(e) }); } };
+
   if (loading) return <LoadingNote text="Loading your account…" />;
   return (<div className="space-y-4">
     <Banner banner={banner} />
@@ -187,6 +199,25 @@ export function AccountSettings() {
         <button className={btnCls} onClick={() => void savePassword()} disabled={!currentPassword || newPassword.length < 8}>Change password</button>
       </div>
     </Section>
+    {['admin', 'principal', 'accountant'].includes(String(account?.role ?? '')) && (<Section title="Two-factor authentication (2FA)">
+      <div className="space-y-3 max-w-md text-sm">
+        <p className="text-slate-600">Status: <strong>{account?.totpEnabled ? 'ON — a code from your authenticator app is required at login' : 'OFF'}</strong></p>
+        <div><label className={labelCls}>Current password</label><input type="password" className={inputCls} value={totpPw} onChange={(e) => setTotpPw(e.target.value)} /></div>
+        {!account?.totpEnabled && !totpSecret && <button className={btnCls} onClick={() => void startTotp()} disabled={!totpPw}>Set up authenticator app</button>}
+        {totpSecret && (<div className="space-y-2">
+          <p>Add this key to Google Authenticator / Authy (or open the setup link on your phone), then enter the 6-digit code it shows:</p>
+          <p className="font-mono bg-slate-100 rounded p-2 break-all">{totpSecret}</p>
+          <p className="break-all"><a className="text-brand" href={totpUrl}>Open authenticator setup link</a></p>
+        </div>)}
+        {(totpSecret || Boolean(account?.totpEnabled)) && <div><label className={labelCls}>{account?.totpEnabled ? 'Authenticator or recovery code' : '6-digit code from the app'}</label><input inputMode="numeric" className={inputCls} value={totpCode} onChange={(e) => setTotpCode(e.target.value)} /></div>}
+        {totpSecret && <button className={btnCls} onClick={() => void enableTotp()} disabled={totpCode.trim().length !== 6}>Turn on 2FA</button>}
+        {Boolean(account?.totpEnabled) && <button className={ghostBtnCls} onClick={() => void disableTotp()} disabled={!totpPw || totpCode.trim().length < 6}>Turn off 2FA</button>}
+        {recoveryCodes.length > 0 && (<div className="bg-amber-50 border border-amber-200 rounded p-3">
+          <p className="font-medium">Recovery codes — save these now, shown only once. Each works once if you lose your phone:</p>
+          <p className="font-mono mt-2">{recoveryCodes.join('  ')}</p>
+        </div>)}
+      </div>
+    </Section>)}
   </div>);
 }
 
@@ -198,6 +229,8 @@ export function PortalFooterNote({ children }: { children: React.ReactNode }) {
 export function useStudentPortal() {
   const [data, setData] = useState<Row | null>(null);
   const [loading, setLoading] = useState(true);
+  const [totpPw, setTotpPw] = useState(''); const [totpSecret, setTotpSecret] = useState(''); const [totpUrl, setTotpUrl] = useState('');
+  const [totpCode, setTotpCode] = useState(''); const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     (async () => {

@@ -43,7 +43,7 @@ import staffAttendanceRoutes from "./modules/hr/staffAttendance.routes";
 import notificationRoutes from "./modules/notifications/notification.routes";
 import messageRoutes from "./modules/messages/message.routes";
 import eventRoutes, { appointmentRouter } from "./modules/events/event.routes";
-import { stubRouter } from "./modules/stub.routes";
+import { rolesRouter, permissionsRouter } from "./modules/roles/roles.routes";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 const app = express();
 app.use(helmet());
@@ -98,10 +98,10 @@ app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/messages", messageRoutes);
 app.use("/api/v1/events", eventRoutes);
 app.use("/api/v1/appointments", appointmentRouter);
-const stubs: Array<[string, string]> = [
-  ["roles","Roles"],["permissions","Permissions"],
-];
-for (const [path, label] of stubs) app.use(`/api/v1/${path}`, stubRouter(label));
+/* Roles/permissions: real read-only views of the enforced RBAC matrix
+   (docs/permissions.md) — replaced the former 501 stubs 2026-12-26. */
+app.use("/api/v1/roles", rolesRouter);
+app.use("/api/v1/permissions", permissionsRouter);
 app.use(notFoundHandler);
 app.use(errorHandler);
 export default app;

@@ -115,6 +115,17 @@ export async function correctAttendance(actor: Actor, id: string, input: { statu
   if (input.note) doc.note = input.note;
   await doc.save();
   await logActivity({ actor, action: "attendance.correct", entityKind: "attendance", entityId: String(doc._id), summary: "Corrected an attendance record", metadata: { studentId: String(doc.student), oldStatus: previousStatus, newStatus: input.status } });
+  // Correction TO absent notifies like bulk marking does (in-app only;
+  // student login + verified parents via resolver). Never throws, never
+  // rolls the correction back. No email/SMS is faked.
+  if (input.status === "absent" && previousStatus !== "absent") {
+    await notify({
+      userIds: await userIdsForStudents([String(doc.student)]).catch(() => []),
+      type: "student-absence", title: "Student absence recorded",
+      body: `Attendance was corrected to absent for ${doc.date.toISOString().slice(0, 10)}. Please contact the school office if this is unexpected.`,
+      createdBy: actor.id,
+    }).catch(() => undefined);
+  }
   return Attendance.findById(doc._id).populate(POPULATE).lean();
 }
 

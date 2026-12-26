@@ -8,8 +8,8 @@
  *   - protected routes reject anonymous calls with 401
  *   - DB-backed public reads answer 503 DB_UNAVAILABLE (never fake data)
  *   - invalid public form bodies answer 422
- *   - the only remaining 501 stubs are roles/permissions (by design: roles
- *     are a fixed enum; permissions derive from code + docs/permissions.md)
+ *   - roles/permissions are real read-only endpoints: /roles needs the DB
+ *     (503 without it), /permissions serves the static matrix (200)
  *
  * Usage: npm run build && npm run test:probes   (exit code 0 = all passed)
  */
@@ -72,9 +72,9 @@ try {
   check("authed /invoices (no DB) → 503 DB_UNAVAILABLE", gatedInvoices.status === 503 && gatedInvoices.json?.error?.code === "DB_UNAVAILABLE", `got ${gatedInvoices.status}`);
 
   const roles = await req("GET", "/roles", { token: fakeAdmin });
-  check("roles stub → 501 NOT_IMPLEMENTED (by design)", roles.status === 501 && roles.json?.error?.code === "NOT_IMPLEMENTED", `got ${roles.status}`);
+  check("roles (no DB) → 503 DB_UNAVAILABLE", roles.status === 503 && roles.json?.error?.code === "DB_UNAVAILABLE", `got ${roles.status}`);
   const perms = await req("GET", "/permissions", { token: fakeAdmin });
-  check("permissions stub → 501 NOT_IMPLEMENTED (by design)", perms.status === 501, `got ${perms.status}`);
+  check("permissions matrix → 200 with 21 capabilities", perms.status === 200 && perms.json?.data?.matrix?.length === 21, `got ${perms.status}`);
 
   const notFound = await req("GET", "/no-such-route");
   check("unknown route → 404", notFound.status === 404, `got ${notFound.status}`);

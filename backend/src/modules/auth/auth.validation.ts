@@ -1,7 +1,10 @@
 
 import { z } from "zod";
 import { USER_ROLES } from "../users/user.model";
-export const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
+export const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1), totpCode: z.string().min(6).max(20).optional() });
+export const totpSetupSchema = z.object({ currentPassword: z.string().min(1) });
+export const totpEnableSchema = z.object({ code: z.string().regex(/^\d{6}$/) });
+export const totpDisableSchema = z.object({ currentPassword: z.string().min(1), code: z.string().min(6).max(20) });
 export const registerSchema = z.object({ name: z.string().min(2).max(120), email: z.string().email(), password: z.string().min(8, "Password must be at least 8 characters"), role: z.enum(USER_ROLES) });
 export const forgotSchema = z.object({ email: z.string().email() });
 export const resetSchema = z.object({ token: z.string().min(10), newPassword: z.string().min(8) });

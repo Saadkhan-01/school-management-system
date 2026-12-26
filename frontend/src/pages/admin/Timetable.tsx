@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import DashboardLayout from '../../components/layout/DashboardLayout';
+import { PrintTimetableButton, TimetablePrintHeader, sortTimetableEntries } from '../../components/TimetablePrint';
 import { ADMIN_NAV } from './WebsiteManagement';
 import { Banner, btnCls, errText, ghostBtnCls, inputCls, labelCls } from '../teacher/shared';
 import { createTimetableEntry, deleteTimetableEntry, listTimetable, refName, type Row } from '../../services/academic';
@@ -61,10 +62,14 @@ export default function AdminTimetable() {
       </select></div>
   );
 
+  const sortedEntries = sortTimetableEntries(entries);
+  const sessionLabel = opts.sessions.find((o) => o.value === filterSession)?.label;
+  const printSubtitle = `${sessionLabel ? `Session ${sessionLabel}` : 'All sessions'} · ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}${entries.length >= 100 ? ' (showing first 100)' : ''}`;
+
   return (<DashboardLayout role="admin" title="Timetable Manager" nav={ADMIN_NAV}>
     <div className="space-y-4">
-      <Banner banner={banner} />
-      <div className="bg-white rounded-xl shadow-sm p-5 space-y-3">
+      <div className="print:hidden"><Banner banner={banner} /></div>
+      <div className="bg-white rounded-xl shadow-sm p-5 space-y-3 print:hidden">
         <h2 className="text-lg font-semibold">Add Timetable Entry (§18)</h2>
         <p className="text-sm text-slate-600">The server rejects teacher double-booking, classroom double-booking and duplicate class periods with 409 conflict errors — they are shown here exactly as returned.</p>
         <div className="grid md:grid-cols-3 gap-3">
@@ -83,19 +88,21 @@ export default function AdminTimetable() {
         </div>
         <button className={btnCls} onClick={() => void create()}>Add Entry</button>
       </div>
-      <div className="bg-white rounded-xl shadow-sm p-5">
-        <div className="flex items-center gap-3 mb-3">
+      <div className="bg-white rounded-xl shadow-sm p-5 timetable-print-area">
+        <TimetablePrintHeader subtitle={printSubtitle} />
+        <div className="flex items-center gap-3 mb-3 print:hidden">
           <h3 className="font-semibold">Entries</h3>
           <select className="border rounded px-2 py-1 text-sm ml-auto" value={filterSession} onChange={(e) => setFilterSession(e.target.value)}>
             <option value="">All sessions</option>{opts.sessions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
+          <PrintTimetableButton disabled={entries.length === 0} />
         </div>
         {entries.length === 0 ? <p className="text-sm text-slate-500">No timetable entries yet.</p>
-          : (<div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left border-b"><th className="py-2 pr-3">Day</th><th className="py-2 pr-3">Period</th><th className="py-2 pr-3">Time</th><th className="py-2 pr-3">Class</th><th className="py-2 pr-3">Subject</th><th className="py-2 pr-3">Teacher</th><th className="py-2 pr-3">Room</th><th className="py-2">Delete</th></tr></thead>
-            <tbody>{entries.map((t) => (<tr key={t._id} className="border-b last:border-0"><td className="py-2 pr-3 capitalize">{String(t.weekday)}</td><td className="py-2 pr-3">{String(t.periodNumber)}</td>
+          : (<div className="overflow-x-auto print:overflow-visible"><table className="timetable-print-table w-full text-sm"><thead><tr className="text-left border-b"><th className="py-2 pr-3">Day</th><th className="py-2 pr-3">Period</th><th className="py-2 pr-3">Time</th><th className="py-2 pr-3">Class</th><th className="py-2 pr-3">Subject</th><th className="py-2 pr-3">Teacher</th><th className="py-2 pr-3">Room</th><th className="py-2 print:hidden">Delete</th></tr></thead>
+            <tbody>{sortedEntries.map((t) => (<tr key={t._id} className="border-b last:border-0"><td className="py-2 pr-3 capitalize">{String(t.weekday)}</td><td className="py-2 pr-3">{String(t.periodNumber)}</td>
               <td className="py-2 pr-3">{String(t.startTime)}–{String(t.endTime)}</td><td className="py-2 pr-3">{refName(t.schoolClass)} · {refName(t.section)}</td>
               <td className="py-2 pr-3">{refName(t.subject)}</td><td className="py-2 pr-3">{refName(t.teacher)}</td><td className="py-2 pr-3">{refName(t.classroom)}</td>
-              <td className="py-2"><button className={ghostBtnCls} onClick={() => { void (async () => { try { await deleteTimetableEntry(t._id); await load(); } catch (e) { setBanner({ kind: 'err', text: `Delete failed: ${apiErrorMessage(e)}` }); } })(); }}>Delete</button></td></tr>))}</tbody></table></div>)}
+              <td className="py-2 print:hidden"><button className={ghostBtnCls} onClick={() => { void (async () => { try { await deleteTimetableEntry(t._id); await load(); } catch (e) { setBanner({ kind: 'err', text: `Delete failed: ${apiErrorMessage(e)}` }); } })(); }}>Delete</button></td></tr>))}</tbody></table></div>)}
       </div>
     </div>
   </DashboardLayout>);

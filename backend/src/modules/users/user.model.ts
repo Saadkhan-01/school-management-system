@@ -9,6 +9,8 @@ export interface IUser extends Document {
   refreshTokenHash?: string | null;
   passwordResetTokenHash?: string | null; passwordResetExpires?: Date | null;
   loginHistory: LoginEvent[]; lastLoginAt?: Date;
+  totpSecret?: string | null; totpEnabled: boolean; totpLastCounter?: number;
+  totpRecoveryCodeHashes: string[];
   createdAt: Date; updatedAt: Date;
 }
 const loginEvent = new Schema<LoginEvent>({ at: { type: Date, default: Date.now }, ip: String, userAgent: String, success: { type: Boolean, required: true } }, { _id: false });
@@ -24,7 +26,11 @@ const userSchema = new Schema<IUser>({
   passwordResetTokenHash: { type: String, default: null, select: false },
   passwordResetExpires: { type: Date, default: null },
   loginHistory: { type: [loginEvent], default: [] },
+  totpSecret: { type: String, default: null, select: false },
+  totpEnabled: { type: Boolean, default: false },
+  totpLastCounter: { type: Number, default: -1 },
+  totpRecoveryCodeHashes: { type: [String], default: [], select: false },
   lastLoginAt: Date,
 }, { timestamps: true });
-userSchema.methods.toJSON = function () { const o = this.toObject() as Record<string, unknown>; delete o.passwordHash; delete o.refreshTokenHash; delete o.passwordResetTokenHash; return o; };
+userSchema.methods.toJSON = function () { const o = this.toObject() as Record<string, unknown>; delete o.passwordHash; delete o.refreshTokenHash; delete o.passwordResetTokenHash; delete o.totpSecret; delete o.totpRecoveryCodeHashes; return o; };
 export const User = mongoose.models.User as mongoose.Model<IUser> || mongoose.model<IUser>("User", userSchema);

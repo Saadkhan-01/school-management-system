@@ -6,14 +6,18 @@ import { validate } from "../../middleware/validate";
 import { authenticate, authorize } from "../../middleware/auth";
 import { requireDb } from "../../middleware/requireDb";
 import { AppError } from "../../utils/AppError";
-import { loginSchema, registerSchema, forgotSchema, resetSchema, changePasswordSchema, updateProfileSchema } from "./auth.validation";
+import { loginSchema, registerSchema, forgotSchema, resetSchema, changePasswordSchema, updateProfileSchema, totpSetupSchema, totpEnableSchema, totpDisableSchema } from "./auth.validation";
 import * as svc from "./auth.service";
 const r = Router();
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 50, standardHeaders: true, legacyHeaders: false, message: { success: false, error: { code: "RATE_LIMITED", message: "Too many attempts — try again later" } } });
 const wrap = (fn: (req: Request, res: Response) => Promise<void>) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
 function setRefreshCookie(res: Response, token: string) { res.cookie("refreshToken", token, { httpOnly: true, secure: env.cookieSecure, sameSite: env.isProduction ? "strict" : "lax", path: "/api/v1/auth", maxAge: env.refreshExpiresDays * 24 * 60 * 60 * 1000 }); }
 function clearRefreshCookie(res: Response) { res.clearCookie("refreshToken", { httpOnly: true, secure: env.cookieSecure, sameSite: env.isProduction ? "strict" : "lax", path: "/api/v1/auth" }); }
-r.post("/login", authLimiter, validate(loginSchema), requireDb, wrap(async (req, res) => { const { user, accessToken, refreshToken } = await svc.login(req.body.email, req.body.password, { ip: req.ip, userAgent: req.headers["user-agent"] }); setRefreshCookie(res, refreshToken); res.json({ success: true, data: { user, accessToken } }); }));
+r.post("/login", authLimiter, validate(loginSchema), requireDb, wrap(async (req, res) => { const out = await svc.login(req.body.email, req.body.password, { ip: req.ip, userAgent: req.headers["user-agent"] }, req.body.totpCode); if ("requires2fa" in out) { res.json({ success: true, data: { requires2fa: true } }); return; } setRefreshCookie(res, out.refreshToken); res.json({ success: true, data: { user: out.user, accessToken: out.accessToken } }); }));
+/* Optional TOTP 2FA for privileged accounts (Admin/Principal/Accountant). */
+r.post("/2fa/setup", authLimiter, authenticate, validate(totpSetupSchema), requireDb, wrap(async (req, res) => { res.json({ success: true, data: await svc.totpSetup(req.user!.id, req.body.currentPassword) }); }));
+r.post("/2fa/enable", authLimiter, authenticate, validate(totpEnableSchema), requireDb, wrap(async (req, res) => { res.json({ success: true, data: await svc.totpEnable(req.user!.id, req.body.code) }); }));
+r.post("/2fa/disable", authLimiter, authenticate, validate(totpDisableSchema), requireDb, wrap(async (req, res) => { res.json({ success: true, data: await svc.totpDisable(req.user!.id, req.body.currentPassword, req.body.code) }); }));
 r.post("/register", requireDb, authenticate, authorize("admin"), validate(registerSchema), wrap(async (req, res) => { const user = await svc.registerUser(req.body); res.status(201).json({ success: true, data: { user } }); }));
 r.post("/logout", authenticate, wrap(async (req, res) => { if (req.user) await svc.logout(req.user.id).catch(() => undefined); clearRefreshCookie(res); res.json({ success: true, data: { loggedOut: true } }); }));
 r.post("/refresh", requireDb, wrap(async (req, res) => { const token = (req.cookies as Record<string, string> | undefined)?.refreshToken; if (!token) throw new AppError(401, "UNAUTHENTICATED", "No refresh session"); const { user, accessToken, refreshToken } = await svc.refresh(token); setRefreshCookie(res, refreshToken); res.json({ success: true, data: { user, accessToken } }); }));
