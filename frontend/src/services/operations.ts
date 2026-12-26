@@ -19,6 +19,7 @@ export const issueBook = (b: Record<string, unknown>) => one(api.post('/library/
 export const returnBook = (id: string, b: Record<string, unknown> = {}) => one(api.post(`/library/issues/${id}/return`, b), 'issue');
 export const collectFine = (id: string, b: Record<string, unknown> = {}) => api.post(`/library/issues/${id}/fine/collect`, b).then((r) => r.data.data);
 export const waiveFine = (id: string, reason: string) => one(api.post(`/library/issues/${id}/fine/waive`, { reason }), 'issue');
+export const listFinePayments = (issueId: string) => list(`/library/issues/${issueId}/fine/payments`, 'payments');
 export async function librarySummary(): Promise<Row> { const r = await api.get('/library/reports/summary'); return r.data.data as Row; }
 /* Transport */
 export const listBuses = () => list('/transport/buses', 'buses');

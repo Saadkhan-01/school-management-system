@@ -9,6 +9,7 @@ export const PARENT_NAV = [
   { to: '/parent/transport', label: 'Transport', phase: 'P8' },
   { to: '/parent/complaints', label: 'Complaints', phase: 'P8' },
   { to: '/parent/discipline', label: 'Discipline', phase: 'P8' },
+  { to: '/parent/library', label: 'Library', phase: 'P8' },
   { to: '/parent/announcements', label: 'Announcements', phase: 'P6' },
   { to: '/parent/messages', label: 'Messages', phase: 'P9' },
   { to: '/parent/calendar', label: 'Calendar', phase: 'P9' },

@@ -17,7 +17,7 @@ describe("§36 Library / Transport / Inventory / Leave / Certificates", () => {
   beforeAll(async () => {
     await startTestDb();
     fx = await buildSchool();
-    for (const [key, u] of Object.entries({ admin: fx.admin, principal: fx.principal, accountant: fx.accountant, librarian: fx.librarian, parent: fx.parent, teacher: fx.teacher })) {
+    for (const [key, u] of Object.entries({ admin: fx.admin, principal: fx.principal, accountant: fx.accountant, librarian: fx.librarian, parent: fx.parent, parent2: fx.parent2, teacher: fx.teacher })) {
       tok[key] = (await loginAs(u.email, u.password)).token;
     }
   }, 300_000);
@@ -84,6 +84,20 @@ describe("§36 Library / Transport / Inventory / Leave / Certificates", () => {
     expect(mine.fineOutstanding).toBe(3000);
     const parentCollect = await api().post(`/api/v1/library/issues/${seeded._id}/fine/collect`).set(bearer(tok.parent)).send({});
     expect(parentCollect.status).toBe(403);
+    // Parent Library page contract (child-switcher): verified child by id OK,
+    // an unlinked studentId is refused, and an UNVERIFIED link sees nothing.
+    const byChild = await api().get(`/api/v1/library/issues?studentId=${fx.studentA._id}`).set(bearer(tok.parent));
+    expect(byChild.status).toBe(200);
+    expect(byChild.body.data.issues.every((i: { borrowerStudent: { _id: string } }) => i.borrowerStudent._id === fx.studentA._id)).toBe(true);
+    const unlinked = await api().get(`/api/v1/library/issues?studentId=${fx.studentB._id}`).set(bearer(tok.parent));
+    expect(unlinked.status).toBe(403);
+    const unverified = await api().get("/api/v1/library/issues").set(bearer(tok.parent2));
+    expect(unverified.status).toBe(200);
+    expect(unverified.body.data.issues).toHaveLength(0);
+    const unverifiedByChild = await api().get(`/api/v1/library/issues?studentId=${fx.studentA._id}`).set(bearer(tok.parent2));
+    expect(unverifiedByChild.status).toBe(403);
+    const unverifiedPayments = await api().get(`/api/v1/library/issues/${seeded._id}/fine/payments`).set(bearer(tok.parent2));
+    expect(unverifiedPayments.status).toBe(403);
 
     const over = await api().post(`/api/v1/library/issues/${seeded._id}/fine/collect`).set(bearer(tok.librarian)).send({ amount: 3001, method: "cash" });
     expect(over.status).toBe(422);
