@@ -21,8 +21,8 @@ function Card({ label, value, hint, to }: { label: string; value: number | strin
  * Real dashboard statistics (§7/§8) from GET /reports/dashboard/<variant>.
  * Every figure is a live database count rendered from the API response.
  * On failure an honest error state is shown — there is NO fallback to
- * invented numbers. Attendance/fees are null until Phases 5/7 and the API
- * says so; the note is rendered verbatim.
+ * invented numbers. Attendance (today) and fees notes are built by the API
+ * from live aggregates and rendered verbatim.
  */
 export default function DashboardStats({ variant }: { variant: 'admin' | 'principal' }) {
   const [stats, setStats] = useState<Stats | null>(null);

@@ -57,16 +57,16 @@ export default function UsersPage() {
       onUpdate={async (id, v) => { const body = { ...v }; delete (body as Record<string, unknown>).password; await updateUser(id, body as never); }}
       onDelete={async (id) => { await deleteUser(id); }}
       detailLabel="Login history"
-      detailPanel={(row) => <LoginHistoryPanel userId={String(row._id)} />}
+      detailPanel={(row) => <LoginHistoryPanel userId={String(row.id ?? row._id)} />}
       rowActions={(row, helpers) => (<>
         <button className="text-brand font-medium mr-3" onClick={async () => {
-          try { await setUserActive(String(row._id), !row.isActive); helpers.notify('ok', `Account ${row.isActive ? 'deactivated' : 'activated'}.`); helpers.reload(); }
+          try { await setUserActive(String(row.id ?? row._id), !row.isActive); helpers.notify('ok', `Account ${row.isActive ? 'deactivated' : 'activated'}.`); helpers.reload(); }
           catch (e) { helpers.notify('err', `Status change failed: ${apiErrorMessage(e)}`); }
         }}>{row.isActive ? 'Deactivate' : 'Activate'}</button>
         <button className="text-brand font-medium" onClick={async () => {
           const pw = window.prompt(`Set a new password for ${String(row.email)} (min 8 characters). All existing sessions will be revoked.`);
           if (!pw) return;
-          try { await resetUserPassword(String(row._id), pw); helpers.notify('ok', 'Password reset. The user must sign in with the new password.'); }
+          try { await resetUserPassword(String(row.id ?? row._id), pw); helpers.notify('ok', 'Password reset. The user must sign in with the new password.'); }
           catch (e) { helpers.notify('err', `Password reset failed: ${apiErrorMessage(e)}`); }
         }}>Reset password</button>
       </>)}

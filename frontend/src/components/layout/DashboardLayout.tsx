@@ -72,8 +72,8 @@ function NotificationBell({ role }: { role: Role }) {
 }
 export default function DashboardLayout({ role, title, nav, children }: { role: Role; title: string; nav: NavItem[]; children?: ReactNode }) {
   const { user, logout } = useAuth(); const navigate = useNavigate();
-  return (<div className="min-h-screen flex">
-    <aside className="w-64 shrink-0 bg-navy text-slate-200 hidden md:flex flex-col">
+  return (<div className="h-screen overflow-hidden flex print:h-auto print:overflow-visible">
+    <aside className="w-64 shrink-0 h-full bg-navy text-slate-200 hidden md:flex flex-col print:hidden">
       <div className="p-4 flex items-center gap-2 text-white font-bold border-b border-white/10"><GraduationCap className="text-sky-400" /> School ERP</div>
       <div className="px-4 py-3 text-xs uppercase tracking-wide text-slate-400">{ROLE_LABEL[role]} Portal</div>
       <nav className="px-2 space-y-1 flex-1 overflow-y-auto">
@@ -84,8 +84,8 @@ export default function DashboardLayout({ role, title, nav, children }: { role: 
       </nav>
       <div className="p-3 border-t border-white/10 text-xs text-slate-400">Modules activate phase by phase — see docs/feature-tracker.md. No fake data is shown.</div>
     </aside>
-    <div className="flex-1 min-w-0 flex flex-col">
-      <header className="bg-white shadow-sm px-4 py-3 flex items-center gap-3 sticky top-0 z-10">
+    <div className="flex-1 min-w-0 h-full flex flex-col print:h-auto">
+      <header className="bg-white shadow-sm px-4 py-3 flex items-center gap-3 shrink-0 z-10 print:hidden">
         <h1 className="font-semibold text-lg">{title}</h1>
         <div className="ml-auto flex items-center gap-3">
           <NotificationBell role={role} />
@@ -95,7 +95,7 @@ export default function DashboardLayout({ role, title, nav, children }: { role: 
           <Settings className="hidden" size={1} />
         </div>
       </header>
-      <main className="p-4 md:p-6">{children ?? <Outlet />}</main>
+      <main className="p-4 md:p-6 flex-1 overflow-y-auto print:p-0 print:overflow-visible">{children ?? <Outlet />}</main>
     </div>
   </div>);
 }

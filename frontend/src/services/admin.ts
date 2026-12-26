@@ -119,9 +119,9 @@ export interface DashboardStats {
   totals: { students: number; activeStudents: number; teachers: number; staff: number; parents: number; classes: number; sections: number; subjects: number; users: number; activeEnrollments: number };
   admissions: { pending: number; submitted: number; underReview: number; approvedAwaitingEnrollment: number };
   usersByRole: Record<string, number>;
-  attendanceToday: null;
+  attendanceToday: { date: string; students: { marked: number; present: number }; staff: { marked: number; present: number } };
   attendanceNote: string;
-  fees: null;
+  fees: { invoices: number; totalInvoiced: number; collected: number; outstanding: number };
   feesNote: string;
 }
 export async function getDashboardStats(variant: 'admin' | 'principal'): Promise<DashboardStats> {

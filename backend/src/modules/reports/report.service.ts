@@ -6,13 +6,18 @@ import { StaffProfile } from "../staff/staff.model";
 import { Student } from "../students/student.model";
 import { TeacherProfile } from "../teachers/teacher.model";
 import { User } from "../users/user.model";
+import { Attendance, normalizeDay } from "../attendance/attendance.model";
+import { StaffAttendance } from "../hr/staffAttendance.model";
+import { Invoice } from "../fees/fee.model";
 
 /**
  * Dashboard statistics (§7 Admin overview, §8 Principal overview).
  * Every number is a live countDocuments() over a real collection — nothing is
- * hardcoded. Attendance and fees belong to Phases 5/7: until those collections
- * exist the fields are returned as null with an explicit note, never invented.
+ * hardcoded. Attendance (today, students + staff) and fees (invoice totals,
+ * cancelled invoices excluded) are live aggregates over their real
+ * collections; the *Note strings are built from those same figures.
  */
+const money = (minor: number) => (minor / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export async function dashboardStats(variant: "admin" | "principal") {
   const [
     totalStudents, activeStudents, totalTeachers, totalStaff, totalParents,
@@ -38,6 +43,30 @@ export async function dashboardStats(variant: "admin" | "principal") {
   ]);
   const roleCounts: Record<string, number> = {};
   for (const r of usersByRole) roleCounts[r._id] = r.count;
+
+  // Attendance today: student dates are stored at UTC midnight; staff dates
+  // at server-local midnight — a UTC day range covers both.
+  const dayStart = normalizeDay(new Date());
+  const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+  const today = { date: { $gte: dayStart, $lt: dayEnd } };
+  const [studentMarked, studentPresent, staffMarked, staffPresent, feeAgg] = await Promise.all([
+    Attendance.countDocuments(today),
+    Attendance.countDocuments({ ...today, status: "present" }),
+    StaffAttendance.countDocuments(today),
+    StaffAttendance.countDocuments({ ...today, status: "present" }),
+    Invoice.aggregate<{ invoices: number; totalInvoiced: number; collected: number }>([
+      { $match: { status: { $ne: "cancelled" } } },
+      { $group: { _id: null, invoices: { $sum: 1 }, totalInvoiced: { $sum: "$totalDue" }, collected: { $sum: "$amountPaid" } } },
+    ]),
+  ]);
+  const fees = feeAgg[0] ?? { invoices: 0, totalInvoiced: 0, collected: 0 };
+  const outstanding = Math.max(0, fees.totalInvoiced - fees.collected);
+  const attendanceNote = studentMarked === 0 && staffMarked === 0
+    ? "No attendance has been marked yet today."
+    : `Today: ${studentPresent} of ${studentMarked} students present, ${staffPresent} of ${staffMarked} staff present.`;
+  const feesNote = fees.invoices === 0
+    ? "No invoices have been issued yet."
+    : `${fees.invoices} invoice${fees.invoices === 1 ? "" : "s"} issued — ${money(fees.totalInvoiced)} invoiced, ${money(fees.collected)} collected, ${money(outstanding)} outstanding.`;
   return {
     variant,
     generatedAt: new Date().toISOString(),
@@ -61,10 +90,13 @@ export async function dashboardStats(variant: "admin" | "principal") {
       approvedAwaitingEnrollment: approvedAdmissions,
     },
     usersByRole: roleCounts,
-    // Later phases — honest nulls, never fabricated figures (§40 rule 3).
-    attendanceToday: null,
-    attendanceNote: "Attendance is Phase 5 — no attendance records exist yet, so no figure is shown.",
-    fees: null,
-    feesNote: "Fee collection is Phase 7 — no invoices or payments exist yet, so no figure is shown.",
+    attendanceToday: {
+      date: dayStart.toISOString().slice(0, 10),
+      students: { marked: studentMarked, present: studentPresent },
+      staff: { marked: staffMarked, present: staffPresent },
+    },
+    attendanceNote,
+    fees: { invoices: fees.invoices, totalInvoiced: fees.totalInvoiced, collected: fees.collected, outstanding },
+    feesNote,
   };
 }
