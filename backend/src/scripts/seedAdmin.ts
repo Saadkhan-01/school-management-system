@@ -11,6 +11,7 @@ import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import { env } from "../config/env";
 import { User } from "../modules/users/user.model";
+import { seedDemo } from "./seedDemo";
 
 async function main(): Promise<void> {
   const email = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
@@ -45,11 +46,13 @@ async function main(): Promise<void> {
         console.error(`[seed:admin] Refusing to run — ${email} already belongs to a '${existing.role}' account. Use a different ADMIN_EMAIL.`);
         process.exitCode = 1;
       }
-      return;
-    }
+    } else {
     const passwordHash = await bcrypt.hash(password, 12);
     const user = await User.create({ name, email, passwordHash, role: "admin", isActive: true, isVerified: true });
     console.log(`[seed:admin] Admin account created: ${user.email} (role=admin, id=${String(user._id)}). You can now log in and change the password from the ERP.`);
+    }
+    const demo = await seedDemo();
+    console.log(`[seed:demo] Demo data ready. Accounts: ${demo.accounts.join(", ")}`);
   } finally {
     await mongoose.disconnect();
   }
