@@ -9,7 +9,7 @@ api.interceptors.response.use((r) => r, async (err) => {
   if (err.response?.status === 401 && !orig._retry && orig.url && !orig.url.includes('/auth/')) {
     orig._retry = true;
     try { const res = await api.post('/auth/refresh'); tokenStore.set(res.data.data.accessToken as string); orig.headers.Authorization = `Bearer ${res.data.data.accessToken}`; return api(orig); }
-    catch { tokenStore.set(null); }
+    catch { tokenStore.set(null); window.dispatchEvent(new Event('sms-session-expired')); }
   }
   return Promise.reject(err);
 });
