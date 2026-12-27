@@ -162,7 +162,10 @@ export default function ResourceManager<T extends Row>(props: {
 
     <div className="bg-white rounded-xl shadow-sm p-6">
       {loading ? <p className="text-sm text-slate-500">Loading…</p> : items.length === 0 ? (
-        <p className="text-sm text-slate-500">No records found. (If the database is unavailable, an error is shown above — no placeholder data is displayed.)</p>
+        <div className="text-sm text-slate-500 space-y-1">
+          <p className="font-medium text-slate-700">No {props.title.toLowerCase()} yet.</p>
+          <p>{props.onCreate ? `Use the "${props.createLabel ?? `New ${props.title.replace(/s$/, '')}`}" button above to add the first one.` : 'Records will appear here once they are created.'} If you searched or filtered, try clearing the search. (If the database is unavailable, an error is shown above — no placeholder data is displayed.)</p>
+        </div>
       ) : (
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="text-left border-b">{props.columns.map((c) => <th key={c.key} className="py-2 pr-3 font-medium">{c.label}</th>)}<th>Actions</th></tr></thead>

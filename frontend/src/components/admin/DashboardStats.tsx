@@ -85,6 +85,10 @@ export default function DashboardStats({ variant }: { variant: 'admin' | 'princi
         <Link className="bg-slate-100 px-3 py-1.5 rounded" to="/admin/admissions">Admissions</Link>
         <Link className="bg-slate-100 px-3 py-1.5 rounded" to="/admin/academics">Academic setup</Link>
         <Link className="bg-slate-100 px-3 py-1.5 rounded" to="/admin/enrollments">Enrollments</Link>
+        <Link className="bg-slate-100 px-3 py-1.5 rounded" to="/admin/attendance">Mark attendance</Link>
+        <Link className="bg-slate-100 px-3 py-1.5 rounded" to="/admin/staff-attendance">Staff attendance</Link>
+        <Link className="bg-slate-100 px-3 py-1.5 rounded" to="/admin/finance">Finance</Link>
+        <Link className="bg-slate-100 px-3 py-1.5 rounded" to="/admin/timetable">Timetable</Link>
       </div>
     </div>)}
   </div>);

@@ -10,7 +10,7 @@ import { listUsers } from '../../services/admin';
 export default function AdminStaffAttendance() {
   const records = useLoader(() => listStaffAttendance());
   const employees = useLoader(async () => { const out = await listUsers({ limit: 100 }); const rows = (out as unknown as { items?: Row[] }).items ?? (out as unknown as Row[]); return rows.filter((u: Row) => ['teacher','accountant','librarian','receptionist','principal','admin'].includes(String(u.role))); });
-  const [form, setForm] = useState({ userId: '', date: '', status: 'present' });
+  const [form, setForm] = useState({ userId: '', date: new Date().toISOString().slice(0, 10), status: 'present' });
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const submit = async () => { if (!form.userId || !form.date) { setMsg({ kind: 'err', text: 'Select an employee and a date first.' }); return; } try { await markStaffAttendance({ userId: form.userId, date: form.date, status: form.status }); setMsg({ kind: 'ok', text: 'Staff attendance marked.' }); records.reload(); } catch (e) { setMsg({ kind: 'err', text: apiErrorMessage(e) }); } };
   return (<DashboardLayout role="admin" title="Staff Attendance" nav={ADMIN_NAV}><div className="space-y-4">
