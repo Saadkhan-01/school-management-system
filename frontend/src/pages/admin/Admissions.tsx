@@ -63,7 +63,7 @@ function EnrollPanel({ application, onDone }: { application: AdmissionApplicatio
       <div><label className={labelCls}>Class</label><select className={inputCls} value={form.classId} onChange={(e) => setForm((f) => ({ ...f, classId: e.target.value, sectionId: '' }))}><option value="">— Select —</option>{visibleClasses.map((c) => <option key={String(c._id)} value={String(c._id)}>{String(c.name)}</option>)}</select></div>
       <div><label className={labelCls}>Section</label><select className={inputCls} value={form.sectionId} onChange={(e) => setForm((f) => ({ ...f, sectionId: e.target.value }))}><option value="">— Select —</option>{sections.map((s) => <option key={String(s._id)} value={String(s._id)}>{String(s.name)}</option>)}</select></div>
     </div>
-    {sessions.length === 0 && <p className="text-sm text-amber-700">No academic sessions found — create a session, class and section first (Academics page). If the database is unavailable, the lists stay empty.</p>}
+    {sessions.length === 0 && <p className="text-sm text-amber-700">No academic sessions found — create a session, class and section first (Academics page).</p>}
     {error && <p className="text-sm text-red-600">{error}</p>}
     <button disabled={busy} onClick={() => void enroll()} className="bg-green-600 text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50">{busy ? 'Enrolling…' : `Enroll ${application.studentName}`}</button>
   </div>);

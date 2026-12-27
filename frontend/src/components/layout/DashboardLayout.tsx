@@ -7,6 +7,7 @@ export interface NavItem { to: string; label: string; phase: string }
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { connectNotificationSocket, listNotifications, markAllNotificationsRead, markNotificationRead, unreadCount, type Row } from '../../services/communication';
 import { notificationLink } from '../communication/shared';
+import { useSchoolName } from '../../hooks/usePublicWebsite';
 
 /** §24 notification bell: unread badge (REST poll + Socket.IO push), dropdown
  *  with recent notifications, mark-read / mark-all-read, deep links. If the
@@ -72,9 +73,10 @@ function NotificationBell({ role }: { role: Role }) {
 }
 export default function DashboardLayout({ role, title, nav, children }: { role: Role; title: string; nav: NavItem[]; children?: ReactNode }) {
   const { user, logout } = useAuth(); const navigate = useNavigate();
+  const schoolName = useSchoolName('School ERP', true);
   return (<div className="h-screen overflow-hidden flex print:h-auto print:overflow-visible">
     <aside className="w-64 shrink-0 h-full bg-navy text-slate-200 hidden md:flex flex-col print:hidden">
-      <div className="p-4 flex items-center gap-2 text-white font-bold border-b border-white/10"><GraduationCap className="text-sky-400" /> School ERP</div>
+      <div className="p-4 flex items-center gap-2 text-white font-bold border-b border-white/10"><GraduationCap className="text-sky-400 shrink-0" /> <span className="truncate" title={schoolName}>{schoolName}</span></div>
       <div className="px-4 py-3 text-xs uppercase tracking-wide text-slate-400">{ROLE_LABEL[role]} Portal</div>
       <nav className="px-2 space-y-1 flex-1 overflow-y-auto">
         <NavLink to={`/${role}/dashboard`} className={({ isActive }) => `flex items-center gap-2 px-3 py-2 rounded text-sm ${isActive ? 'bg-brand text-white' : 'hover:bg-white/10'}`}><LayoutDashboard size={16} /> Dashboard</NavLink>

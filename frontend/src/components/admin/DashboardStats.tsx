@@ -40,7 +40,7 @@ export default function DashboardStats({ variant }: { variant: 'admin' | 'princi
   if (loading) return <div className="bg-white rounded-xl shadow-sm p-6 text-sm text-slate-500">Loading live school statistics…</div>;
   if (error || !stats) return (<div className="bg-red-50 border border-red-200 rounded-xl p-5 text-sm text-red-700">
     <p className="font-medium">Statistics unavailable</p>
-    <p className="mt-1">The dashboard could not load real figures from the API: {error ?? 'unknown error'}. If this is a 503, the database is not connected yet (configure MONGODB_URI). No substitute or estimated numbers are shown.</p>
+    <p className="mt-1">The dashboard could not load real figures from the API: {error ?? 'unknown error'}. Please try again in a moment. No substitute or estimated numbers are shown.</p>
   </div>);
 
   const t = stats.totals;

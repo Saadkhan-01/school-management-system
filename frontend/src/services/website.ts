@@ -121,6 +121,14 @@ export async function fetchPublicItems(type?: ContentItemType): Promise<PublicIt
   return r.data.data.items as PublicItem[];
 }
 
+/* ---------- Settings (school identity) ---------- */
+/** Saved school name for signed-in users (dashboard sidebar). Null if unset. */
+export async function fetchSettingsSchoolName(): Promise<string | null> {
+  const r = await api.get('/settings');
+  const settings = r.data.data.settings as { schoolName?: string } | null;
+  return settings?.schoolName?.trim() ? settings.schoolName : null;
+}
+
 /* ---------- Admin API ---------- */
 export async function adminGetContent(): Promise<WebsiteContent | null> {
   const r = await api.get('/website/admin/content');

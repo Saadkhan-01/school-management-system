@@ -11,8 +11,24 @@ import * as svc from "./auth.service";
 const r = Router();
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 50, standardHeaders: true, legacyHeaders: false, message: { success: false, error: { code: "RATE_LIMITED", message: "Too many attempts — try again later" } } });
 const wrap = (fn: (req: Request, res: Response) => Promise<void>) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
-function setRefreshCookie(res: Response, token: string) { res.cookie("refreshToken", token, { httpOnly: true, secure: env.cookieSecure, sameSite: env.isProduction ? "strict" : "lax", path: "/api/v1/auth", maxAge: env.refreshExpiresDays * 24 * 60 * 60 * 1000 }); }
-function clearRefreshCookie(res: Response) { res.clearCookie("refreshToken", { httpOnly: true, secure: env.cookieSecure, sameSite: env.isProduction ? "strict" : "lax", path: "/api/v1/auth" }); }
+/**
+ * Refresh-cookie attributes. In production the frontend (vercel.app) and API
+ * (onrender.com) are CROSS-SITE, so SameSite=Strict/Lax cookies are never sent
+ * on the refresh XHR and the session dies when the 15-minute access token
+ * expires. Production therefore uses SameSite=None + Secure (required pair);
+ * local dev stays Lax. Set and clear MUST share identical attributes or the
+ * browser will not clear the cookie.
+ */
+export function refreshCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: env.isProduction ? true : env.cookieSecure,
+    sameSite: (env.isProduction ? "none" : "lax") as "none" | "lax",
+    path: "/api/v1/auth",
+  };
+}
+function setRefreshCookie(res: Response, token: string) { res.cookie("refreshToken", token, { ...refreshCookieOptions(), maxAge: env.refreshExpiresDays * 24 * 60 * 60 * 1000 }); }
+function clearRefreshCookie(res: Response) { res.clearCookie("refreshToken", refreshCookieOptions()); }
 r.post("/login", authLimiter, validate(loginSchema), requireDb, wrap(async (req, res) => { const out = await svc.login(req.body.email, req.body.password, { ip: req.ip, userAgent: req.headers["user-agent"] }, req.body.totpCode); if ("requires2fa" in out) { res.json({ success: true, data: { requires2fa: true } }); return; } setRefreshCookie(res, out.refreshToken); res.json({ success: true, data: { user: out.user, accessToken: out.accessToken } }); }));
 /* Optional TOTP 2FA for privileged accounts (Admin/Principal/Accountant). */
 r.post("/2fa/setup", authLimiter, authenticate, validate(totpSetupSchema), requireDb, wrap(async (req, res) => { res.json({ success: true, data: await svc.totpSetup(req.user!.id, req.body.currentPassword) }); }));

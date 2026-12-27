@@ -69,7 +69,7 @@ export default function ResourceManager<T extends Row>(props: {
       setItems(out.items); setMeta(out.meta);
     } catch (e) {
       setItems([]);
-      setBanner({ kind: 'err', text: `Could not load ${props.title.toLowerCase()}: ${apiErrorMessage(e)} If this is a 503, the database is not connected yet (configure MONGODB_URI).` });
+      setBanner({ kind: 'err', text: `Could not load ${props.title.toLowerCase()}: ${apiErrorMessage(e)} Please try again in a moment.` });
     } finally { setLoading(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, search, filterValues]);
@@ -164,7 +164,7 @@ export default function ResourceManager<T extends Row>(props: {
       {loading ? <p className="text-sm text-slate-500">Loading…</p> : items.length === 0 ? (
         <div className="text-sm text-slate-500 space-y-1">
           <p className="font-medium text-slate-700">No {props.title.toLowerCase()} yet.</p>
-          <p>{props.onCreate ? `Use the "${props.createLabel ?? `New ${props.title.replace(/s$/, '')}`}" button above to add the first one.` : 'Records will appear here once they are created.'} If you searched or filtered, try clearing the search. (If the database is unavailable, an error is shown above — no placeholder data is displayed.)</p>
+          <p>{props.onCreate ? `Use the "${props.createLabel ?? `New ${props.title.replace(/s$/, '')}`}" button above to add the first one.` : 'Records will appear here once they are created.'} If you searched or filtered, try clearing the search.</p>
         </div>
       ) : (
         <div className="overflow-x-auto"><table className="w-full text-sm">

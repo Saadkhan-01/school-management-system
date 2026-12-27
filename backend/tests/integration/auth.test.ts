@@ -3,6 +3,8 @@ import { startTestDb, clearTestDb, stopTestDb } from "../helpers/testDb";
 import { api, agent, bearer, expiredRefreshToken, forgedAccessToken } from "../helpers/api";
 import { seedUser, loginAs, PASSWORD } from "../helpers/seed";
 import { User } from "../../src/modules/users/user.model";
+import { env } from "../../src/config/env";
+import { refreshCookieOptions } from "../../src/modules/auth/auth.routes";
 
 /**
  * §36 — Authentication suite against the REAL app + REAL (in-memory) MongoDB.
@@ -24,6 +26,16 @@ describe("§36 Auth", () => {
     const cookies = res.headers["set-cookie"] as unknown as string[];
     expect(cookies?.join(" ")).toMatch(/refreshToken=/);
     expect(cookies?.join(" ")).toMatch(/HttpOnly/i);
+  });
+
+  it("refresh cookie is cross-site safe in production (SameSite=None + Secure), Lax in dev", () => {
+    const wasProd = env.isProduction;
+    try {
+      env.isProduction = true;
+      expect(refreshCookieOptions()).toMatchObject({ httpOnly: true, secure: true, sameSite: "none", path: "/api/v1/auth" });
+      env.isProduction = false;
+      expect(refreshCookieOptions().sameSite).toBe("lax");
+    } finally { env.isProduction = wasProd; }
   });
 
   it("invalid password → 401 INVALID_CREDENTIALS; unknown email → 401", async () => {

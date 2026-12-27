@@ -30,7 +30,7 @@ export function FinanceStatsPanel({ variant }: { variant: 'accountant' | 'princi
   useEffect(() => {
     (async () => {
       try { setStats(variant === 'accountant' ? await getAccountantDashboard() : await getPrincipalFees()); }
-      catch (e) { setError(`Could not load finance statistics: ${apiErrorMessage(e)} If this is a 503, the database is not connected yet (configure MONGODB_URI).`); }
+      catch (e) { setError(`Could not load finance statistics: ${apiErrorMessage(e)} Please try again in a moment.`); }
     })();
   }, [variant]);
   if (error) return <Banner banner={{ kind: 'err', text: error }} />;

@@ -13,7 +13,7 @@ export function Banner({ banner }: { banner: { kind: 'ok' | 'err'; text: string 
 }
 
 export function errText(e: unknown, what: string): string {
-  return `${what}: ${apiErrorMessage(e)} If this is a 503, the database is not connected yet (configure MONGODB_URI).`;
+  return `${what}: ${apiErrorMessage(e)} Please try again in a moment.`;
 }
 
 /** Loads the signed-in teacher's assignments (class/section/subject/session scope) once. */

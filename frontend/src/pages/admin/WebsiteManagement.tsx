@@ -85,7 +85,7 @@ export default function WebsiteManagement() {
       }
       setContentLoaded(true);
     } catch (e) {
-      setBanner({ kind: 'err', text: `Could not load saved website content: ${apiErrorMessage(e)} If the database is not connected (503), editing is unavailable until MONGODB_URI is configured.` });
+      setBanner({ kind: 'err', text: `Could not load saved website content: ${apiErrorMessage(e)} Please try again in a moment.` });
     }
   }, []);
 

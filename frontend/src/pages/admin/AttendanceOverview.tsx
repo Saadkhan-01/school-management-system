@@ -19,7 +19,9 @@ export default function AdminAttendanceOverview() {
     (async () => {
       try {
         const [s, c, sec] = await Promise.all([listSessions({ limit: 50 }), listClasses({ limit: 100 }), listSections({ limit: 200 })]);
-        setSessions(s.items.map((r) => ({ value: (r as Row)._id, label: String((r as Row).name) })));
+        setSessions(s.items.map((r) => ({ value: (r as Row)._id, label: `${String((r as Row).name)}${(r as Row).isCurrent ? ' (current)' : ''}` })));
+        const current = s.items.find((r) => (r as Row).isCurrent) ?? s.items[0];
+        if (current) setForm((f) => (f.sessionId ? f : { ...f, sessionId: String((current as Row)._id) }));
         setClasses(c.items.map((r) => ({ value: (r as Row)._id, label: String((r as Row).name) })));
         setSections(sec.items.map((r) => ({ value: (r as Row)._id, label: String((r as Row).name) })));
       } catch (e) { setBanner({ kind: 'err', text: errText(e, 'Could not load academic filters') }); }
@@ -27,6 +29,8 @@ export default function AdminAttendanceOverview() {
   }, []);
 
   const run = async () => {
+    if (!form.sessionId) { setBanner({ kind: 'ok', text: 'Please select an academic session first, then press Build Report.' }); return; }
+    setBanner(null);
     try {
       setReport(await getAttendanceReport({ sessionId: form.sessionId, ...(form.classId ? { classId: form.classId } : {}), ...(form.sectionId ? { sectionId: form.sectionId } : {}), from: form.from, to: form.to }));
     } catch (e) { setBanner({ kind: 'err', text: errText(e, 'Could not build the attendance report') }); setReport(null); }

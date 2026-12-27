@@ -45,3 +45,27 @@ export function DemoBadge({ source }: { source: ContentSource }) {
   if (source === 'live') return null;
   return <p className="text-xs font-medium text-brand uppercase tracking-wide">Demo content — editable via Website CMS (Admin → Website Management)</p>;
 }
+
+/**
+ * School display name from the CMS (Admin → Website Management → School name).
+ * `authenticated` reads the settings view (any signed-in role; reflects the saved
+ * name even before publishing) for the dashboard sidebar; otherwise reads the
+ * published public content. Falls back until/unless a real name loads.
+ */
+let publicNameCache: Promise<string | null> | null = null;
+let settingsNameCache: Promise<string | null> | null = null;
+export function useSchoolName(fallback: string, authenticated = false): string {
+  const [name, setName] = useState(fallback);
+  useEffect(() => {
+    let cancelled = false;
+    if (authenticated) {
+      settingsNameCache ??= import('../services/website').then((m) => m.fetchSettingsSchoolName()).catch(() => null);
+      void settingsNameCache.then((n) => { if (!cancelled && n) setName(n); });
+    } else {
+      publicNameCache ??= fetchPublicContent().then((c) => c?.schoolName ?? null).catch(() => null);
+      void publicNameCache.then((n) => { if (!cancelled && n) setName(n); });
+    }
+    return () => { cancelled = true; };
+  }, [authenticated]);
+  return name;
+}
