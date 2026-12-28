@@ -14,7 +14,19 @@ export function pageOptions(query: Record<string, unknown>): PageOptions {
 export function escapeRegex(s: string): string { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 function definedOnly<T extends Record<string, unknown>>(input: T): Partial<T> {
   const out: Partial<T> = {};
-  for (const [k, v] of Object.entries(input)) if (v !== undefined) (out as Record<string, unknown>)[k] = v;
+  for (const [k, v] of Object.entries(input)) {
+    if (v === undefined) continue;
+    // Nested sections (hero/principal/contact/footer): strip blank fields and
+    // drop the section entirely when nothing remains, so saving only the
+    // school name never wipes or invalidates the rest.
+    if (v !== null && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date)) {
+      const nested = definedOnly(v as Record<string, unknown>);
+      if (Object.keys(nested).length === 0) continue;
+      (out as Record<string, unknown>)[k] = nested;
+    } else {
+      (out as Record<string, unknown>)[k] = v;
+    }
+  }
   return out;
 }
 

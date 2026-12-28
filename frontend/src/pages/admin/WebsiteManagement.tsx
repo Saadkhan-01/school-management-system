@@ -42,6 +42,23 @@ type Tab = 'content' | 'items' | 'enquiries' | 'admissions';
 const inputCls = 'w-full border rounded px-3 py-2 text-sm';
 const labelCls = 'block text-sm font-medium mb-1';
 
+/** Drop blank optional fields (and sections left empty) so saving only the
+ *  school name never sends "" for email/URL/hero/principal/contact fields. */
+function omitEmpty<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(omitEmpty) as T;
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (typeof v === 'string' && v.trim() === '') continue;
+      const cleaned = omitEmpty(v);
+      if (cleaned !== null && typeof cleaned === 'object' && !Array.isArray(cleaned) && Object.keys(cleaned).length === 0) continue;
+      if (cleaned !== undefined) out[k] = cleaned;
+    }
+    return out as T;
+  }
+  return value;
+}
+
 function parseJsonArray(text: string, label: string): unknown[] {
   const v = JSON.parse(text) as unknown;
   if (!Array.isArray(v)) throw new Error(`${label} must be a JSON array`);
@@ -108,7 +125,7 @@ export default function WebsiteManagement() {
         testimonials: parseJsonArray(json.testimonials, 'Testimonials') as WebsiteContent['testimonials'],
         admissionOpen: form.admissionOpen, isPublished: form.isPublished,
       };
-      await adminSaveContent(payload);
+      await adminSaveContent(omitEmpty(payload));
       setBanner({ kind: 'ok', text: form.isPublished ? 'Website content saved and published — the public site now serves it from the API.' : 'Website content saved as unpublished. The public site keeps showing the demo fallback until “Published” is enabled.' });
     } catch (e) {
       setBanner({ kind: 'err', text: e instanceof SyntaxError || (e instanceof Error && e.message.includes('JSON')) ? `Invalid JSON in one of the list editors: ${e.message}` : `Save failed: ${apiErrorMessage(e)}` });

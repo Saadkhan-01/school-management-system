@@ -19,16 +19,16 @@ export interface IWebsiteContent extends Document {
   schoolName: string;
   tagline?: string;
   logoUrl?: string;
-  hero: { title: string; subtitle: string; imageUrl?: string; primaryCtaLabel?: string; primaryCtaLink?: string; secondaryCtaLabel?: string; secondaryCtaLink?: string };
-  aboutText: string;
+  hero?: { title?: string; subtitle?: string; imageUrl?: string; primaryCtaLabel?: string; primaryCtaLink?: string; secondaryCtaLabel?: string; secondaryCtaLink?: string };
+  aboutText?: string;
   aboutImageUrl?: string;
-  principal: { name: string; title: string; message: string; photoUrl?: string };
+  principal?: { name?: string; title?: string; message?: string; photoUrl?: string };
   stats: CmsStat[];
   programs: CmsProgram[];
   facultyHighlights: CmsFacultyHighlight[];
   facilities: CmsFacility[];
   testimonials: CmsTestimonial[];
-  contact: { email: string; phone: string; alternatePhone?: string; address: string; city?: string; mapEmbedUrl?: string; mapLink?: string; officeHours?: string };
+  contact?: { email?: string; phone?: string; alternatePhone?: string; address?: string; city?: string; mapEmbedUrl?: string; mapLink?: string; officeHours?: string };
   footer: { aboutText?: string; quickLinks: CmsLink[]; socialLinks: CmsLink[] };
   admissionOpen: boolean;
   isPublished: boolean;
@@ -50,20 +50,20 @@ const websiteContentSchema = new Schema<IWebsiteContent>({
   tagline: { type: String, trim: true, maxlength: 240 },
   logoUrl: { type: String, trim: true, maxlength: 1000 },
   hero: {
-    title: { type: String, required: true, trim: true, maxlength: 240 },
-    subtitle: { type: String, required: true, trim: true, maxlength: 1000 },
+    title: { type: String, trim: true, maxlength: 240 },
+    subtitle: { type: String, trim: true, maxlength: 1000 },
     imageUrl: { type: String, trim: true, maxlength: 1000 },
     primaryCtaLabel: { type: String, trim: true, maxlength: 80 },
     primaryCtaLink: { type: String, trim: true, maxlength: 300 },
     secondaryCtaLabel: { type: String, trim: true, maxlength: 80 },
     secondaryCtaLink: { type: String, trim: true, maxlength: 300 },
   },
-  aboutText: { type: String, required: true, trim: true, maxlength: 8000 },
+  aboutText: { type: String, trim: true, maxlength: 8000 },
   aboutImageUrl: { type: String, trim: true, maxlength: 1000 },
   principal: {
-    name: { type: String, required: true, trim: true, maxlength: 120 },
-    title: { type: String, required: true, trim: true, maxlength: 120, default: "Principal" },
-    message: { type: String, required: true, trim: true, maxlength: 8000 },
+    name: { type: String, trim: true, maxlength: 120 },
+    title: { type: String, trim: true, maxlength: 120, default: "Principal" },
+    message: { type: String, trim: true, maxlength: 8000 },
     photoUrl: { type: String, trim: true, maxlength: 1000 },
   },
   stats: { type: [statSchema], default: [] },
@@ -72,10 +72,10 @@ const websiteContentSchema = new Schema<IWebsiteContent>({
   facilities: { type: [facilitySchema], default: [] },
   testimonials: { type: [testimonialSchema], default: [] },
   contact: {
-    email: { type: String, required: true, trim: true, lowercase: true, maxlength: 160 },
-    phone: { type: String, required: true, trim: true, maxlength: 40 },
+    email: { type: String, trim: true, lowercase: true, maxlength: 160 },
+    phone: { type: String, trim: true, maxlength: 40 },
     alternatePhone: { type: String, trim: true, maxlength: 40 },
-    address: { type: String, required: true, trim: true, maxlength: 500 },
+    address: { type: String, trim: true, maxlength: 500 },
     city: { type: String, trim: true, maxlength: 120 },
     mapEmbedUrl: { type: String, trim: true, maxlength: 1500 },
     mapLink: { type: String, trim: true, maxlength: 1000 },
