@@ -1,4 +1,5 @@
 import PDFDocument from "pdfkit";
+import { resolveSchoolName } from "../../utils/schoolIdentity";
 
 /**
  * Receipt PDF (§12) — pdfkit, generated from the stored Receipt record
@@ -15,11 +16,11 @@ const nameOf = (v: unknown): string => {
   return "";
 };
 
-export function renderReceiptPdf(receipt: Row): InstanceType<typeof PDFDocument> {
+export function renderReceiptPdf(receipt: Row, schoolName?: string): InstanceType<typeof PDFDocument> {
   const doc = new PDFDocument({ size: "A4", margin: 48 });
   const invoice = (receipt.invoice ?? {}) as Row;
   const payment = (receipt.payment ?? {}) as Row;
-  doc.fontSize(20).fillColor("#111827").text("School ERP", { align: "center" });
+  doc.fontSize(20).fillColor("#111827").text(resolveSchoolName(schoolName), { align: "center" });
   doc.fontSize(13).fillColor("#2563EB").text("Payment Receipt", { align: "center" });
   if (receipt.status === "void") {
     doc.moveDown(0.3);

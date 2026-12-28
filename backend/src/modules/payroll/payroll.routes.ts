@@ -5,6 +5,7 @@ import { validate } from "../../middleware/validate";
 import { salaryStructureCreateSchema, salaryStructureUpdateSchema, payrollGenerateSchema, payrollMarkPaidSchema } from "./payroll.validation";
 import * as svc from "./payroll.service";
 import { renderPayslipPdf } from "./payslipPdf";
+import { getSchoolName } from "../website/website.service";
 
 /**
  * HR & Payroll (§13) under /api/v1/payroll.
@@ -48,7 +49,7 @@ r.post("/runs/:id/mark-paid", authenticate, authorize(...MANAGE), validate(payro
 }));
 r.get("/runs/:id/payslip-pdf", authenticate, authorize(...OWN_READ), requireDb, wrap(async (req, res) => {
   const data = await svc.getPayslipData(actor(req), req.params.id);
-  const doc = renderPayslipPdf(data);
+  const doc = renderPayslipPdf(data, await getSchoolName());
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename="payslip-${data.year}-${String(data.month).padStart(2, "0")}.pdf"`);
   doc.pipe(res);

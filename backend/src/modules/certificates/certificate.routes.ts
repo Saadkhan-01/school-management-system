@@ -6,6 +6,7 @@ import { validate } from "../../middleware/validate";
 import * as v from "./certificate.validation";
 import * as svc from "./certificate.service";
 import { renderCertificatePdf } from "./certificatePdf";
+import { getSchoolName } from "../website/website.service";
 import { AppError } from "../../utils/AppError";
 /**
  * Certificates (§26) under /api/v1/certificates.
@@ -29,7 +30,7 @@ r.get("/", authenticate, authorize("admin", "principal", "accountant", "student"
 r.get("/:id/pdf", authenticate, authorize("admin", "principal", "accountant", "student", "parent"), requireDb, wrap(async (req, res) => {
   const cert = await svc.getCertificate(actor(req), req.params.id);
   res.setHeader("Content-Type", "application/pdf"); res.setHeader("Content-Disposition", `attachment; filename="certificate-${(cert as { referenceNumber: string }).referenceNumber}.pdf"`);
-  renderCertificatePdf(cert as never).pipe(res);
+  renderCertificatePdf(cert as never, await getSchoolName()).pipe(res);
 }));
 r.get("/:id", authenticate, authorize("admin", "principal", "accountant", "student", "parent"), requireDb, wrap(async (req, res) => { res.json({ success: true, data: { certificate: await svc.getCertificate(actor(req), req.params.id) } }); }));
 r.post("/:id/revoke", authenticate, authorize("admin"), validate(v.revokeSchema), requireDb, wrap(async (req, res) => { res.json({ success: true, data: { certificate: await svc.revokeCertificate(actor(req), req.params.id, req.body.reason) } }); }));

@@ -1,4 +1,5 @@
 import PDFDocument from "pdfkit";
+import { resolveSchoolName } from "../../utils/schoolIdentity";
 
 /**
  * Fee challan PDF (§12) — rendered with pdfkit from the exact invoice record
@@ -15,11 +16,11 @@ const nameOf = (v: unknown): string => {
   return "";
 };
 
-export function renderChallanPdf(inv: Row): InstanceType<typeof PDFDocument> {
+export function renderChallanPdf(inv: Row, schoolName?: string): InstanceType<typeof PDFDocument> {
   const doc = new PDFDocument({ size: "A4", margin: 48 });
   const student = (inv.student ?? {}) as Row;
   const enrollment = (inv.enrollment ?? {}) as Row;
-  doc.fontSize(20).fillColor("#111827").text("School ERP", { align: "center" });
+  doc.fontSize(20).fillColor("#111827").text(resolveSchoolName(schoolName), { align: "center" });
   doc.fontSize(13).fillColor("#2563EB").text("Fee Challan", { align: "center" });
   doc.moveDown(0.6);
   doc.fontSize(11).fillColor("#111827");

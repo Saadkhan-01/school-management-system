@@ -6,6 +6,7 @@ import * as svc from "./report.service";
 import { assertReportAccess, reportCatalogue, runReport } from "./reports9.service";
 import { EXPORT_CONTENT_TYPES, EXPORT_FORMATS, renderExport, type ExportFormat } from "./reportExport";
 import { listActivityLogs } from "../audit/audit.service";
+import { getSchoolName } from "../website/website.service";
 
 /**
  * Reports (§27) — Phase 4 delivers the dashboard statistics endpoints.
@@ -57,7 +58,7 @@ const reportGate = (req: Request, _res: Response, next: NextFunction) => {
 r.get("/:key/export", authenticate, authorize(...ALL_ROLES), exportGate, requireDb, wrap(async (req, res) => {
   const format = String(req.query.format ?? "csv") as ExportFormat;
   const report = await runReport(actor(req), req.params.key, req.query as Record<string, unknown>);
-  const out = await renderExport(report, format);
+  const out = await renderExport(report, format, await getSchoolName());
   res.setHeader("Content-Type", EXPORT_CONTENT_TYPES[format]);
   res.setHeader("Content-Disposition", `attachment; filename="${req.params.key}-report.${format}"`);
   if (Buffer.isBuffer(out)) { res.send(out); return; }

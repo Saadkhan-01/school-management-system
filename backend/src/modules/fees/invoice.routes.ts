@@ -7,6 +7,7 @@ import {
 } from "./fee.validation";
 import * as svc from "./fee.service";
 import { renderChallanPdf } from "./invoicePdf";
+import { getSchoolName } from "../website/website.service";
 
 /**
  * Invoices / challans (§12) under /api/v1/invoices.
@@ -35,7 +36,7 @@ r.get("/:id", authenticate, authorize(...READ), requireDb, wrap(async (req, res)
 }));
 r.get("/:id/challan-pdf", authenticate, authorize(...READ), requireDb, wrap(async (req, res) => {
   const data = await svc.getChallanData(actor(req), req.params.id);
-  const doc = renderChallanPdf(data);
+  const doc = renderChallanPdf(data, await getSchoolName());
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename="challan-${data.invoiceNumber}.pdf"`);
   doc.pipe(res);

@@ -5,6 +5,7 @@ import { validate } from "../../middleware/validate";
 import { manualPaymentSchema, rejectPaymentSchema, reversePaymentSchema, checkoutSchema } from "./payment.validation";
 import * as svc from "./payment.service";
 import { renderReceiptPdf } from "./receiptPdf";
+import { getSchoolName } from "../website/website.service";
 
 /**
  * Payments & receipts (§12) under /api/v1/payments.
@@ -40,7 +41,7 @@ r.get("/receipts", authenticate, authorize(...READ), requireDb, wrap(async (req,
 }));
 r.get("/receipts/:id/pdf", authenticate, authorize(...READ), requireDb, wrap(async (req, res) => {
   const data = await svc.getReceiptData(actor(req), req.params.id);
-  const doc = renderReceiptPdf(data);
+  const doc = renderReceiptPdf(data, await getSchoolName());
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename="receipt-${data.receiptNumber}.pdf"`);
   doc.pipe(res);

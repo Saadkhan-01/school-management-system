@@ -1,4 +1,5 @@
 import { AppError } from "../../utils/AppError";
+import { resolveSchoolName } from "../../utils/schoolIdentity";
 import type { UserRole } from "../users/user.model";
 import { WebsiteContent, type IWebsiteContent } from "./website.model";
 import { PublicContentItem, type ContentItemType, type IContentItem } from "./contentItem.model";
@@ -47,6 +48,15 @@ export async function getSettingsView() {
   const doc = await WebsiteContent.findOne({ key: "main" }).lean();
   if (!doc) return null;
   return { schoolName: doc.schoolName, tagline: doc.tagline, logoUrl: doc.logoUrl, contact: doc.contact, footer: doc.footer, admissionOpen: doc.admissionOpen, isPublished: doc.isPublished, updatedAt: doc.updatedAt };
+}
+
+/** Saved school name for generated documents (report cards, challans,
+ *  receipts, payslips, certificates, report PDFs). Uses the saved name even
+ *  before publishing, matching the dashboard sidebar; generic fallback only
+ *  when nothing is saved yet. */
+export async function getSchoolName(): Promise<string> {
+  const doc = await WebsiteContent.findOne({ key: "main" }).select("schoolName").lean();
+  return resolveSchoolName(doc?.schoolName);
 }
 
 export async function getPublicSettings() {

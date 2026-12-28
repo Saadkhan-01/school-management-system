@@ -3,6 +3,7 @@ import { authenticate, authorize } from "../../middleware/auth";
 import { requireDb } from "../../middleware/requireDb";
 import * as svc from "./exam.service";
 import { renderReportCardPdf } from "./reportCardPdf";
+import { getSchoolName } from "../website/website.service";
 
 /**
  * Results & report cards (§19) under /api/v1/results.
@@ -22,7 +23,7 @@ r.get("/report-card/:examId/:studentId", authenticate, authorize(...READ), requi
 }));
 r.get("/report-card/:examId/:studentId/pdf", authenticate, authorize(...READ), requireDb, wrap(async (req, res) => {
   const card = await svc.computeReportCard(actor(req), req.params.examId, req.params.studentId);
-  const doc = renderReportCardPdf(card);
+  const doc = renderReportCardPdf(card, await getSchoolName());
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename="report-card-${req.params.studentId}.pdf"`);
   doc.pipe(res);
